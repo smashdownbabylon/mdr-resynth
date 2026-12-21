@@ -1,0 +1,7 @@
+build/
+dist/
+third_party/
+*.so
+*.o
+__pycache__/
+.DS_Store

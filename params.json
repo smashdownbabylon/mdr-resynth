@@ -1,0 +1,1212 @@
+{
+ "name": "MDR Resynth",
+ "params": [
+  {
+   "key": "level",
+   "name": "Level",
+   "min": -60,
+   "max": 0,
+   "default": -2,
+   "display": "int",
+   "unit": "dB",
+   "nudge_pct": 2
+  },
+  {
+   "key": "src",
+   "name": "Loop",
+   "min": 1,
+   "max": 999,
+   "default": 1,
+   "display": "int",
+   "nudge_pct": 10,
+   "dynamic_display": true
+  },
+  {
+   "key": "src_bars",
+   "name": "Loop Bars",
+   "options": [
+    "AUTO",
+    "1",
+    "2",
+    "4",
+    "8",
+    "16"
+   ],
+   "default": 0,
+   "dynamic_display": true
+  },
+  {
+   "key": "res",
+   "name": "Slice",
+   "options": [
+    "1/32",
+    "1/16",
+    "1/8",
+    "1/4",
+    "1/2",
+    "1 BAR",
+    "2 BARS",
+    "4 BARS"
+   ],
+   "default": 1
+  },
+  {
+   "key": "buf",
+   "name": "Buffer Bars",
+   "options": [
+    "LOOP",
+    "1",
+    "2",
+    "4",
+    "8",
+    "16"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seed",
+   "name": "Seed",
+   "min": 1,
+   "max": 999,
+   "default": 1,
+   "display": "int",
+   "nudge_pct": 10
+  },
+  {
+   "key": "aud",
+   "name": "Run Stopped",
+   "options": [
+    "OFF",
+    "ON"
+   ],
+   "default": 0
+  },
+  {
+   "key": "pads",
+   "name": "Pad Mode",
+   "options": [
+    "QUANTIZED",
+    "IMMEDIATE"
+   ],
+   "default": 0
+  },
+  {
+   "key": "prot",
+   "name": "Protect",
+   "options": [
+    "OFF",
+    "DOWNBEATS",
+    "BEATS 1+3",
+    "ALL BEATS",
+    "PHRASE START",
+    "BACKBEATS",
+    "OFF-BEATS",
+    "1 + BACKBEATS",
+    "ODD BARS",
+    "BARS 1-3 OF 4",
+    "BARS 1-7 OF 8",
+    "BEATS 3+4"
+   ],
+   "default": 1
+  },
+  {
+   "key": "restore",
+   "name": "Restore",
+   "type": "trigger",
+   "momentary": true
+  },
+  {
+   "key": "src_name",
+   "name": "Loop File",
+   "display": "string",
+   "live": true,
+   "automatable": false
+  },
+  {
+   "key": "o1_type",
+   "name": "Op1 Type",
+   "options": [
+    "OFF",
+    "RATCHET",
+    "REPEAT",
+    "SHUFFLE",
+    "REVERSE",
+    "JUMP"
+   ],
+   "default": 1
+  },
+  {
+   "key": "o1_prob",
+   "name": "Op1 Prob",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.5
+  },
+  {
+   "key": "o1_amt",
+   "name": "Op1 Amount",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.3
+  },
+  {
+   "key": "o1_shp",
+   "name": "Op1 Shape",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.3
+  },
+  {
+   "key": "o1_zs",
+   "name": "Op1 Zone From",
+   "min": 1,
+   "max": 256,
+   "default": 29,
+   "display": "int",
+   "nudge_pct": 5,
+   "dynamic_display": true
+  },
+  {
+   "key": "o1_zl",
+   "name": "Op1 Zone Len",
+   "min": 1,
+   "max": 256,
+   "default": 4,
+   "display": "int",
+   "nudge_pct": 5,
+   "dynamic_display": true
+  },
+  {
+   "key": "o1_ze",
+   "name": "Op1 Zone Every",
+   "options": [
+    "OFF",
+    "1 BAR",
+    "2 BARS",
+    "4 BARS",
+    "8 BARS"
+   ],
+   "default": 2
+  },
+  {
+   "key": "o2_type",
+   "name": "Op2 Type",
+   "options": [
+    "OFF",
+    "RATCHET",
+    "REPEAT",
+    "SHUFFLE",
+    "REVERSE",
+    "JUMP"
+   ],
+   "default": 2
+  },
+  {
+   "key": "o2_prob",
+   "name": "Op2 Prob",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.08
+  },
+  {
+   "key": "o2_amt",
+   "name": "Op2 Amount",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.34
+  },
+  {
+   "key": "o2_shp",
+   "name": "Op2 Shape",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.4
+  },
+  {
+   "key": "o2_zs",
+   "name": "Op2 Zone From",
+   "min": 1,
+   "max": 256,
+   "default": 17,
+   "display": "int",
+   "nudge_pct": 5,
+   "dynamic_display": true
+  },
+  {
+   "key": "o2_zl",
+   "name": "Op2 Zone Len",
+   "min": 1,
+   "max": 256,
+   "default": 16,
+   "display": "int",
+   "nudge_pct": 5,
+   "dynamic_display": true
+  },
+  {
+   "key": "o2_ze",
+   "name": "Op2 Zone Every",
+   "options": [
+    "OFF",
+    "1 BAR",
+    "2 BARS",
+    "4 BARS",
+    "8 BARS"
+   ],
+   "default": 2
+  },
+  {
+   "key": "o3_type",
+   "name": "Op3 Type",
+   "options": [
+    "OFF",
+    "RATCHET",
+    "REPEAT",
+    "SHUFFLE",
+    "REVERSE",
+    "JUMP"
+   ],
+   "default": 3
+  },
+  {
+   "key": "o3_prob",
+   "name": "Op3 Prob",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.05
+  },
+  {
+   "key": "o3_amt",
+   "name": "Op3 Amount",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.3
+  },
+  {
+   "key": "o3_shp",
+   "name": "Op3 Shape",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0
+  },
+  {
+   "key": "o3_zs",
+   "name": "Op3 Zone From",
+   "min": 1,
+   "max": 256,
+   "default": 1,
+   "display": "int",
+   "nudge_pct": 5,
+   "dynamic_display": true
+  },
+  {
+   "key": "o3_zl",
+   "name": "Op3 Zone Len",
+   "min": 1,
+   "max": 256,
+   "default": 256,
+   "display": "int",
+   "nudge_pct": 5,
+   "dynamic_display": true
+  },
+  {
+   "key": "o3_ze",
+   "name": "Op3 Zone Every",
+   "options": [
+    "OFF",
+    "1 BAR",
+    "2 BARS",
+    "4 BARS",
+    "8 BARS"
+   ],
+   "default": 0
+  },
+  {
+   "key": "o4_type",
+   "name": "Op4 Type",
+   "options": [
+    "OFF",
+    "RATCHET",
+    "REPEAT",
+    "SHUFFLE",
+    "REVERSE",
+    "JUMP"
+   ],
+   "default": 4
+  },
+  {
+   "key": "o4_prob",
+   "name": "Op4 Prob",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.1
+  },
+  {
+   "key": "o4_amt",
+   "name": "Op4 Amount",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.5
+  },
+  {
+   "key": "o4_shp",
+   "name": "Op4 Shape",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0
+  },
+  {
+   "key": "o4_zs",
+   "name": "Op4 Zone From",
+   "min": 1,
+   "max": 256,
+   "default": 9,
+   "display": "int",
+   "nudge_pct": 5,
+   "dynamic_display": true
+  },
+  {
+   "key": "o4_zl",
+   "name": "Op4 Zone Len",
+   "min": 1,
+   "max": 256,
+   "default": 4,
+   "display": "int",
+   "nudge_pct": 5,
+   "dynamic_display": true
+  },
+  {
+   "key": "o4_ze",
+   "name": "Op4 Zone Every",
+   "options": [
+    "OFF",
+    "1 BAR",
+    "2 BARS",
+    "4 BARS",
+    "8 BARS"
+   ],
+   "default": 1
+  },
+  {
+   "key": "l1_wave",
+   "name": "LFO1 Wave",
+   "options": [
+    "SINE",
+    "TRIANGLE",
+    "SAW UP",
+    "SAW DOWN",
+    "SQUARE",
+    "S&H",
+    "DRIFT",
+    "PULSE",
+    "EXP RISE",
+    "EXP FALL",
+    "STEPS",
+    "ARCH",
+    "RANDOM STEPS"
+   ],
+   "default": 0
+  },
+  {
+   "key": "l1_bars",
+   "name": "LFO1 Bars",
+   "options": [
+    "1/4",
+    "1/2",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "12",
+    "16",
+    "24",
+    "32",
+    "64"
+   ],
+   "default": 4
+  },
+  {
+   "key": "l1_depth",
+   "name": "LFO1 Depth",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 1.0
+  },
+  {
+   "key": "l1_phase",
+   "name": "LFO1 Phase",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0
+  },
+  {
+   "key": "l2_wave",
+   "name": "LFO2 Wave",
+   "options": [
+    "SINE",
+    "TRIANGLE",
+    "SAW UP",
+    "SAW DOWN",
+    "SQUARE",
+    "S&H",
+    "DRIFT",
+    "PULSE",
+    "EXP RISE",
+    "EXP FALL",
+    "STEPS",
+    "ARCH",
+    "RANDOM STEPS"
+   ],
+   "default": 1
+  },
+  {
+   "key": "l2_bars",
+   "name": "LFO2 Bars",
+   "options": [
+    "1/4",
+    "1/2",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "12",
+    "16",
+    "24",
+    "32",
+    "64"
+   ],
+   "default": 9
+  },
+  {
+   "key": "l2_depth",
+   "name": "LFO2 Depth",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 1.0
+  },
+  {
+   "key": "l2_phase",
+   "name": "LFO2 Phase",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0
+  },
+  {
+   "key": "l3_wave",
+   "name": "LFO3 Wave",
+   "options": [
+    "SINE",
+    "TRIANGLE",
+    "SAW UP",
+    "SAW DOWN",
+    "SQUARE",
+    "S&H",
+    "DRIFT",
+    "PULSE",
+    "EXP RISE",
+    "EXP FALL",
+    "STEPS",
+    "ARCH",
+    "RANDOM STEPS"
+   ],
+   "default": 0
+  },
+  {
+   "key": "l3_bars",
+   "name": "LFO3 Bars",
+   "options": [
+    "1/4",
+    "1/2",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "12",
+    "16",
+    "24",
+    "32",
+    "64"
+   ],
+   "default": 8
+  },
+  {
+   "key": "l3_depth",
+   "name": "LFO3 Depth",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 1.0
+  },
+  {
+   "key": "l3_phase",
+   "name": "LFO3 Phase",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.25
+  },
+  {
+   "key": "l4_wave",
+   "name": "LFO4 Wave",
+   "options": [
+    "SINE",
+    "TRIANGLE",
+    "SAW UP",
+    "SAW DOWN",
+    "SQUARE",
+    "S&H",
+    "DRIFT",
+    "PULSE",
+    "EXP RISE",
+    "EXP FALL",
+    "STEPS",
+    "ARCH",
+    "RANDOM STEPS"
+   ],
+   "default": 0
+  },
+  {
+   "key": "l4_bars",
+   "name": "LFO4 Bars",
+   "options": [
+    "1/4",
+    "1/2",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "12",
+    "16",
+    "24",
+    "32",
+    "64"
+   ],
+   "default": 5
+  },
+  {
+   "key": "l4_depth",
+   "name": "LFO4 Depth",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0
+  },
+  {
+   "key": "l4_phase",
+   "name": "LFO4 Phase",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0
+  },
+  {
+   "key": "r1_src",
+   "name": "Mod1 Source",
+   "options": [
+    "OFF",
+    "LFO 1",
+    "LFO 2",
+    "LFO 3",
+    "LFO 4"
+   ],
+   "default": 1
+  },
+  {
+   "key": "r1_dst",
+   "name": "Mod1 Target",
+   "options": [
+    "OP1 PROB",
+    "OP1 AMOUNT",
+    "OP1 SHAPE",
+    "OP2 PROB",
+    "OP2 AMOUNT",
+    "OP2 SHAPE",
+    "OP3 PROB",
+    "OP3 AMOUNT",
+    "OP3 SHAPE",
+    "OP4 PROB",
+    "OP4 AMOUNT",
+    "OP4 SHAPE",
+    "OP1 ZONE MOVE",
+    "OP2 ZONE MOVE",
+    "OP3 ZONE MOVE",
+    "OP4 ZONE MOVE",
+    "LEVEL",
+    "SLICE SHIFT",
+    "LFO1 DEPTH",
+    "LFO2 DEPTH",
+    "LFO3 DEPTH",
+    "LFO4 DEPTH",
+    "OP1 ZONE EVERY",
+    "OP2 ZONE EVERY",
+    "OP3 ZONE EVERY",
+    "OP4 ZONE EVERY",
+    "LOOP LENGTH",
+    "VARIATION"
+   ],
+   "default": 1
+  },
+  {
+   "key": "r1_amt",
+   "name": "Mod1 Amount",
+   "min": -100,
+   "max": 100,
+   "default": 60,
+   "display": "int",
+   "unit": "%",
+   "nudge_pct": 2
+  },
+  {
+   "key": "r2_src",
+   "name": "Mod2 Source",
+   "options": [
+    "OFF",
+    "LFO 1",
+    "LFO 2",
+    "LFO 3",
+    "LFO 4"
+   ],
+   "default": 2
+  },
+  {
+   "key": "r2_dst",
+   "name": "Mod2 Target",
+   "options": [
+    "OP1 PROB",
+    "OP1 AMOUNT",
+    "OP1 SHAPE",
+    "OP2 PROB",
+    "OP2 AMOUNT",
+    "OP2 SHAPE",
+    "OP3 PROB",
+    "OP3 AMOUNT",
+    "OP3 SHAPE",
+    "OP4 PROB",
+    "OP4 AMOUNT",
+    "OP4 SHAPE",
+    "OP1 ZONE MOVE",
+    "OP2 ZONE MOVE",
+    "OP3 ZONE MOVE",
+    "OP4 ZONE MOVE",
+    "LEVEL",
+    "SLICE SHIFT",
+    "LFO1 DEPTH",
+    "LFO2 DEPTH",
+    "LFO3 DEPTH",
+    "LFO4 DEPTH",
+    "OP1 ZONE EVERY",
+    "OP2 ZONE EVERY",
+    "OP3 ZONE EVERY",
+    "OP4 ZONE EVERY",
+    "LOOP LENGTH",
+    "VARIATION"
+   ],
+   "default": 3
+  },
+  {
+   "key": "r2_amt",
+   "name": "Mod2 Amount",
+   "min": -100,
+   "max": 100,
+   "default": 50,
+   "display": "int",
+   "unit": "%",
+   "nudge_pct": 2
+  },
+  {
+   "key": "r3_src",
+   "name": "Mod3 Source",
+   "options": [
+    "OFF",
+    "LFO 1",
+    "LFO 2",
+    "LFO 3",
+    "LFO 4"
+   ],
+   "default": 3
+  },
+  {
+   "key": "r3_dst",
+   "name": "Mod3 Target",
+   "options": [
+    "OP1 PROB",
+    "OP1 AMOUNT",
+    "OP1 SHAPE",
+    "OP2 PROB",
+    "OP2 AMOUNT",
+    "OP2 SHAPE",
+    "OP3 PROB",
+    "OP3 AMOUNT",
+    "OP3 SHAPE",
+    "OP4 PROB",
+    "OP4 AMOUNT",
+    "OP4 SHAPE",
+    "OP1 ZONE MOVE",
+    "OP2 ZONE MOVE",
+    "OP3 ZONE MOVE",
+    "OP4 ZONE MOVE",
+    "LEVEL",
+    "SLICE SHIFT",
+    "LFO1 DEPTH",
+    "LFO2 DEPTH",
+    "LFO3 DEPTH",
+    "LFO4 DEPTH",
+    "OP1 ZONE EVERY",
+    "OP2 ZONE EVERY",
+    "OP3 ZONE EVERY",
+    "OP4 ZONE EVERY",
+    "LOOP LENGTH",
+    "VARIATION"
+   ],
+   "default": 6
+  },
+  {
+   "key": "r3_amt",
+   "name": "Mod3 Amount",
+   "min": -100,
+   "max": 100,
+   "default": 25,
+   "display": "int",
+   "unit": "%",
+   "nudge_pct": 2
+  },
+  {
+   "key": "r4_src",
+   "name": "Mod4 Source",
+   "options": [
+    "OFF",
+    "LFO 1",
+    "LFO 2",
+    "LFO 3",
+    "LFO 4"
+   ],
+   "default": 0
+  },
+  {
+   "key": "r4_dst",
+   "name": "Mod4 Target",
+   "options": [
+    "OP1 PROB",
+    "OP1 AMOUNT",
+    "OP1 SHAPE",
+    "OP2 PROB",
+    "OP2 AMOUNT",
+    "OP2 SHAPE",
+    "OP3 PROB",
+    "OP3 AMOUNT",
+    "OP3 SHAPE",
+    "OP4 PROB",
+    "OP4 AMOUNT",
+    "OP4 SHAPE",
+    "OP1 ZONE MOVE",
+    "OP2 ZONE MOVE",
+    "OP3 ZONE MOVE",
+    "OP4 ZONE MOVE",
+    "LEVEL",
+    "SLICE SHIFT",
+    "LFO1 DEPTH",
+    "LFO2 DEPTH",
+    "LFO3 DEPTH",
+    "LFO4 DEPTH",
+    "OP1 ZONE EVERY",
+    "OP2 ZONE EVERY",
+    "OP3 ZONE EVERY",
+    "OP4 ZONE EVERY",
+    "LOOP LENGTH",
+    "VARIATION"
+   ],
+   "default": 0
+  },
+  {
+   "key": "r4_amt",
+   "name": "Mod4 Amount",
+   "min": -100,
+   "max": 100,
+   "default": 0.0,
+   "display": "int",
+   "unit": "%",
+   "nudge_pct": 2
+  },
+  {
+   "key": "r5_src",
+   "name": "Mod5 Source",
+   "options": [
+    "OFF",
+    "LFO 1",
+    "LFO 2",
+    "LFO 3",
+    "LFO 4"
+   ],
+   "default": 0
+  },
+  {
+   "key": "r5_dst",
+   "name": "Mod5 Target",
+   "options": [
+    "OP1 PROB",
+    "OP1 AMOUNT",
+    "OP1 SHAPE",
+    "OP2 PROB",
+    "OP2 AMOUNT",
+    "OP2 SHAPE",
+    "OP3 PROB",
+    "OP3 AMOUNT",
+    "OP3 SHAPE",
+    "OP4 PROB",
+    "OP4 AMOUNT",
+    "OP4 SHAPE",
+    "OP1 ZONE MOVE",
+    "OP2 ZONE MOVE",
+    "OP3 ZONE MOVE",
+    "OP4 ZONE MOVE",
+    "LEVEL",
+    "SLICE SHIFT",
+    "LFO1 DEPTH",
+    "LFO2 DEPTH",
+    "LFO3 DEPTH",
+    "LFO4 DEPTH",
+    "OP1 ZONE EVERY",
+    "OP2 ZONE EVERY",
+    "OP3 ZONE EVERY",
+    "OP4 ZONE EVERY",
+    "LOOP LENGTH",
+    "VARIATION"
+   ],
+   "default": 0
+  },
+  {
+   "key": "r5_amt",
+   "name": "Mod5 Amount",
+   "min": -100,
+   "max": 100,
+   "default": 0.0,
+   "display": "int",
+   "unit": "%",
+   "nudge_pct": 2
+  },
+  {
+   "key": "r6_src",
+   "name": "Mod6 Source",
+   "options": [
+    "OFF",
+    "LFO 1",
+    "LFO 2",
+    "LFO 3",
+    "LFO 4"
+   ],
+   "default": 0
+  },
+  {
+   "key": "r6_dst",
+   "name": "Mod6 Target",
+   "options": [
+    "OP1 PROB",
+    "OP1 AMOUNT",
+    "OP1 SHAPE",
+    "OP2 PROB",
+    "OP2 AMOUNT",
+    "OP2 SHAPE",
+    "OP3 PROB",
+    "OP3 AMOUNT",
+    "OP3 SHAPE",
+    "OP4 PROB",
+    "OP4 AMOUNT",
+    "OP4 SHAPE",
+    "OP1 ZONE MOVE",
+    "OP2 ZONE MOVE",
+    "OP3 ZONE MOVE",
+    "OP4 ZONE MOVE",
+    "LEVEL",
+    "SLICE SHIFT",
+    "LFO1 DEPTH",
+    "LFO2 DEPTH",
+    "LFO3 DEPTH",
+    "LFO4 DEPTH",
+    "OP1 ZONE EVERY",
+    "OP2 ZONE EVERY",
+    "OP3 ZONE EVERY",
+    "OP4 ZONE EVERY",
+    "LOOP LENGTH",
+    "VARIATION"
+   ],
+   "default": 0
+  },
+  {
+   "key": "r6_amt",
+   "name": "Mod6 Amount",
+   "min": -100,
+   "max": 100,
+   "default": 0.0,
+   "display": "int",
+   "unit": "%",
+   "nudge_pct": 2
+  },
+  {
+   "key": "r7_src",
+   "name": "Mod7 Source",
+   "options": [
+    "OFF",
+    "LFO 1",
+    "LFO 2",
+    "LFO 3",
+    "LFO 4"
+   ],
+   "default": 0
+  },
+  {
+   "key": "r7_dst",
+   "name": "Mod7 Target",
+   "options": [
+    "OP1 PROB",
+    "OP1 AMOUNT",
+    "OP1 SHAPE",
+    "OP2 PROB",
+    "OP2 AMOUNT",
+    "OP2 SHAPE",
+    "OP3 PROB",
+    "OP3 AMOUNT",
+    "OP3 SHAPE",
+    "OP4 PROB",
+    "OP4 AMOUNT",
+    "OP4 SHAPE",
+    "OP1 ZONE MOVE",
+    "OP2 ZONE MOVE",
+    "OP3 ZONE MOVE",
+    "OP4 ZONE MOVE",
+    "LEVEL",
+    "SLICE SHIFT",
+    "LFO1 DEPTH",
+    "LFO2 DEPTH",
+    "LFO3 DEPTH",
+    "LFO4 DEPTH",
+    "OP1 ZONE EVERY",
+    "OP2 ZONE EVERY",
+    "OP3 ZONE EVERY",
+    "OP4 ZONE EVERY",
+    "LOOP LENGTH",
+    "VARIATION"
+   ],
+   "default": 0
+  },
+  {
+   "key": "r7_amt",
+   "name": "Mod7 Amount",
+   "min": -100,
+   "max": 100,
+   "default": 0.0,
+   "display": "int",
+   "unit": "%",
+   "nudge_pct": 2
+  },
+  {
+   "key": "r8_src",
+   "name": "Mod8 Source",
+   "options": [
+    "OFF",
+    "LFO 1",
+    "LFO 2",
+    "LFO 3",
+    "LFO 4"
+   ],
+   "default": 0
+  },
+  {
+   "key": "r8_dst",
+   "name": "Mod8 Target",
+   "options": [
+    "OP1 PROB",
+    "OP1 AMOUNT",
+    "OP1 SHAPE",
+    "OP2 PROB",
+    "OP2 AMOUNT",
+    "OP2 SHAPE",
+    "OP3 PROB",
+    "OP3 AMOUNT",
+    "OP3 SHAPE",
+    "OP4 PROB",
+    "OP4 AMOUNT",
+    "OP4 SHAPE",
+    "OP1 ZONE MOVE",
+    "OP2 ZONE MOVE",
+    "OP3 ZONE MOVE",
+    "OP4 ZONE MOVE",
+    "LEVEL",
+    "SLICE SHIFT",
+    "LFO1 DEPTH",
+    "LFO2 DEPTH",
+    "LFO3 DEPTH",
+    "LFO4 DEPTH",
+    "OP1 ZONE EVERY",
+    "OP2 ZONE EVERY",
+    "OP3 ZONE EVERY",
+    "OP4 ZONE EVERY",
+    "LOOP LENGTH",
+    "VARIATION"
+   ],
+   "default": 0
+  },
+  {
+   "key": "r8_amt",
+   "name": "Mod8 Amount",
+   "min": -100,
+   "max": 100,
+   "default": 0.0,
+   "display": "int",
+   "unit": "%",
+   "nudge_pct": 2
+  },
+  {
+   "key": "xfade",
+   "name": "Crossfade",
+   "min": 0,
+   "max": 50,
+   "default": 4,
+   "display": "int",
+   "unit": "ms",
+   "nudge_pct": 2
+  },
+  {
+   "key": "slicing",
+   "name": "Slicing",
+   "options": [
+    "GRID",
+    "TRANSIENT"
+   ],
+   "default": 0
+  }
+ ],
+ "sections": [
+  {
+   "label": "SOURCE",
+   "keys": [
+    "level",
+    "src",
+    "src_bars",
+    "res",
+    "buf",
+    "seed",
+    "aud",
+    "pads",
+    "prot",
+    "restore",
+    "src_name",
+    "xfade",
+    "slicing"
+   ]
+  },
+  {
+   "label": "OP 1",
+   "keys": [
+    "o1_type",
+    "o1_prob",
+    "o1_amt",
+    "o1_shp",
+    "o1_zs",
+    "o1_zl",
+    "o1_ze"
+   ]
+  },
+  {
+   "label": "OP 2",
+   "keys": [
+    "o2_type",
+    "o2_prob",
+    "o2_amt",
+    "o2_shp",
+    "o2_zs",
+    "o2_zl",
+    "o2_ze"
+   ]
+  },
+  {
+   "label": "OP 3",
+   "keys": [
+    "o3_type",
+    "o3_prob",
+    "o3_amt",
+    "o3_shp",
+    "o3_zs",
+    "o3_zl",
+    "o3_ze"
+   ]
+  },
+  {
+   "label": "OP 4",
+   "keys": [
+    "o4_type",
+    "o4_prob",
+    "o4_amt",
+    "o4_shp",
+    "o4_zs",
+    "o4_zl",
+    "o4_ze"
+   ]
+  },
+  {
+   "label": "LFOS",
+   "keys": [
+    "l1_wave",
+    "l1_bars",
+    "l1_depth",
+    "l1_phase",
+    "l2_wave",
+    "l2_bars",
+    "l2_depth",
+    "l2_phase",
+    "l3_wave",
+    "l3_bars",
+    "l3_depth",
+    "l3_phase",
+    "l4_wave",
+    "l4_bars",
+    "l4_depth",
+    "l4_phase"
+   ]
+  },
+  {
+   "label": "MATRIX A",
+   "keys": [
+    "r1_src",
+    "r1_dst",
+    "r1_amt",
+    "r2_src",
+    "r2_dst",
+    "r2_amt",
+    "r3_src",
+    "r3_dst",
+    "r3_amt",
+    "r4_src",
+    "r4_dst",
+    "r4_amt"
+   ]
+  },
+  {
+   "label": "MATRIX B",
+   "keys": [
+    "r5_src",
+    "r5_dst",
+    "r5_amt",
+    "r6_src",
+    "r6_dst",
+    "r6_amt",
+    "r7_src",
+    "r7_dst",
+    "r7_amt",
+    "r8_src",
+    "r8_dst",
+    "r8_amt"
+   ]
+  }
+ ]
+}

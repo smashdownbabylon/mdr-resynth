@@ -1,0 +1,10 @@
+Build dependencies, fetched into third_party/ (gitignored), at these revisions:
+
+mpc-vst-plugins  https://github.com/open-mpc/mpc-vst-plugins  1b8d8b55a72acdc604dc15f9a1b16cb36955361d  (MIT)
+dr_libs          https://github.com/mackron/dr_libs           dfbebc36e7a17a0f9511798c1bd77d96f0e74413  (public domain / MIT-0)
+
+Font: VT323 (https://github.com/google/fonts, ofl/vt323), SIL OFL 1.1, rasterised into src/mdr_font.h by
+tools/gen_font.py (needs third_party/fonts/vt323/VT323-Regular.ttf only when regenerating). Licence: licenses/fonts/vt323/OFL.txt.
+
+Included: src/sample_screen.h, unchanged from https://github.com/keremimo/sample-plugin-sdk (include/sample_screen.h)
+at aba372e51204c6dc72d1cca164572175d971e9e9, MIT, Copyright (C) 2026 Kerem Kilic (Ellic Studio).
