@@ -13,12 +13,13 @@ const mpc_engine_t *mpc_engine(void) { return NULL; }
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-static VstTimeInfo ti; static int has_screen = 1; static _Atomic int asked, ask_run;
+static VstTimeInfo ti; static int has_screen = 1; static _Atomic int asked, ask_run, updates;
 static intptr_t host(AEffect *e, int32_t op, int32_t i, intptr_t v, void *p, float o) {
     (void)e; (void)o;
     if (op == audioMasterGetTime) return (intptr_t)&ti;
     if (op == 37) return has_screen && !strcmp(p, SAMPLE_SCREEN_VST2_CANDO);
     if (op == 35 && i == SAMPLE_SCREEN_VST2) { asked++; if (v & SAMPLE_SCREEN_RUN) ask_run++; return 1; }
+    if (op == audioMasterUpdateDisplay) updates++;
     return 0;
 }
 static AEffect *E; static const sample_screen_t *S;
@@ -55,12 +56,25 @@ static void state_path(char *o, int n) { char *c = NULL; E->dispatcher(E, effGet
 int main(int argc, char **argv) {
     if (argc < 3) return 2;
     out = argv[2];
+    char user[1024]; snprintf(user, sizeof user, "%s", argv[1]); { char *sl = strrchr(user, '/'); snprintf(sl ? sl : user, 20, "/../user"); }
     void *lib = dlopen(argv[1], RTLD_NOW); if (!lib) { printf("%s\n", dlerror()); return 2; }
     AEffect *(*entry)(audioMasterCallback) = (AEffect * (*)(audioMasterCallback))dlsym(lib, "VSTPluginMain");
     ti.tempo = 128; ti.sampleRate = 44100; ti.timeSigNumerator = ti.timeSigDenominator = 4; ti.flags = kVstTempoValid | kVstPpqPosValid;
 
     has_screen = 0;   /* a host without screens (the MPC's own): the wrapper alone, nothing asked */
-    if (argc < 4) { E = entry(host); blocks(50); CHECK(E->dispatcher(E, effCanDo, 0, 0, SAMPLE_SCREEN_VST2_CANDO, 0) != 1, "a screen offered to a host without any"); CHECK(!asked, "asked"); E->dispatcher(E, effClose, 0, 0, NULL, 0); }
+    if (argc < 4) { E = entry(host); blocks(50); CHECK(E->dispatcher(E, effCanDo, 0, 0, SAMPLE_SCREEN_VST2_CANDO, 0) != 1, "a screen offered to a host without any"); CHECK(!asked, "asked");
+        /* MPC's preset column: one program, named after the preset in the project; choosing it changes nothing */
+        char nm[64] = ""; char st[8192], *c = NULL; E->dispatcher(E, effGetProgramName, 0, 0, nm, 0);
+        CHECK(E->numPrograms == 1 && !strcmp(nm, "NO PRESET"), "no preset: %d %s", E->numPrograms, nm);
+        E->dispatcher(E, effGetChunk, 1, 0, &c, 0); snprintf(st, sizeof st, "%s", c);
+        char *sp = strstr(st, "src_path="); char tail[1200]; snprintf(tail, sizeof tail, "%s", sp); snprintf(sp, 1300, "preset=ABCDEFGHIJKLMNOPQRSTUVWX\n%s", tail);
+        updates = 0; E->dispatcher(E, effSetChunk, 1, (intptr_t)strlen(st) + 1, st, 0); blocks(50);
+        CHECK(updates >= 1 && updates < 5, "MPC is asked to read the name again (%d)", updates);
+        updates = 0; blocks(500); CHECK(!updates, "and only when it changes (%d)", updates);
+        CHECK(E->dispatcher(E, effGetProgramNameIndexed, 0, -1, nm, 0) == 1 && !strcmp(nm, "ABCDEFGHIJKLMNOPQRSTUVW"), "named, cut to 23: %s", nm);
+        E->dispatcher(E, effSetProgram, 0, 0, NULL, 0); c = NULL; E->dispatcher(E, effGetChunk, 1, 0, &c, 0);
+        CHECK(!strcmp(c, st), "choosing the program changes nothing");
+        E->dispatcher(E, effClose, 0, 0, NULL, 0); }
     has_screen = 1;
     E = entry(host); if (!E) return 2;
     CHECK(E->dispatcher(E, effCanDo, 0, 0, SAMPLE_SCREEN_VST2_CANDO, 0) == 1, "canDo");
@@ -88,6 +102,7 @@ int main(int argc, char **argv) {
     draw("06_lfo1"); CHECK(controls_are("l1_wave", "l1_bars", "l1_depth"), "LFO 1");
     for (int i = 0; i < 4; i++) in(SAMPLE_SCREEN_STEP, 1, 0);
     draw("07_route1"); CHECK(controls_are("r1_src", "r1_dst", "r1_amt"), "ROUTE 1");
+    in(SAMPLE_SCREEN_STEP, 1, 0); draw("16_presets_group"); CHECK(controls_are(NULL, NULL, NULL), "PRESETS has no pots");
     in(SAMPLE_SCREEN_STEP, 1, 0); CHECK(controls_are("src_bars", "res", "level"), "round to LOOP");
     E->setParameter(E, idx("buf"), 1); blocks(2);   /* 16 bars: four in view */
     draw("08_long"); E->setParameter(E, idx("buf"), 0); blocks(2);
@@ -109,6 +124,23 @@ int main(int argc, char **argv) {
       for (int i = 0; i < 300; i++) { state_path(path, sizeof path); if (strstr(path, "Test Beat")) break; usleep(10000); }
       CHECK(strstr(path, "/build/cmp/plug/Loops/MDR Test Beat 120 bpm.wav") && !strstr(path, "/run/"), "stale built-in path now %s", path);
       in(SAMPLE_SCREEN_PUSH, 1, 0); draw("15_list_after_stale"); in(SAMPLE_SCREEN_STEP, 1, 0); }
+    /* presets: - from LOOP reaches them; save new, change, save over, load, a factory one */
+    { char f1[1200], f2[1200]; snprintf(f1, sizeof f1, "%s/MDR TEST BEAT 120 BPM.mdr", user); snprintf(f2, sizeof f2, "%s/MDR TEST BEAT 120 BPM 2.mdr", user);
+      in(SAMPLE_SCREEN_STEP, -1, 0); in(SAMPLE_SCREEN_PUSH, 1, 0); draw("17_presets"); CHECK(controls_are(NULL, NULL, NULL), "pots idle over the presets");
+      E->setParameter(E, idx("res"), 3 / 7.0f); blocks(2);
+      in(SAMPLE_SCREEN_STEP, -1, 0); draw("18_save_new"); in(SAMPLE_SCREEN_STEP, 1, 0); CHECK(access(f1, F_OK), "+ cancels, nothing saved");
+      in(SAMPLE_SCREEN_STEP, -1, 0); in(SAMPLE_SCREEN_WHEEL, 5, 0); in(SAMPLE_SCREEN_PUSH, 1, 0); CHECK(access(f1, F_OK), "CANCEL saves nothing");
+      in(SAMPLE_SCREEN_STEP, -1, 0); in(SAMPLE_SCREEN_PUSH, 1, 0); draw("19_saved"); CHECK(!access(f1, F_OK), "NEW saved %s", f1);
+      float r0 = unit("res"); E->setParameter(E, idx("res"), 1); blocks(2); CHECK(unit("res") != r0, "changed");
+      in(SAMPLE_SCREEN_PUSH, 1, 0); blocks(4); CHECK(unit("res") == r0, "push loads the saved sound: %g %g", unit("res"), r0);
+      E->setParameter(E, idx("res"), 1); blocks(2); float r1 = unit("res");
+      in(SAMPLE_SCREEN_STEP, -1, 0); draw("20_save_over"); in(SAMPLE_SCREEN_PUSH, 1, 0);   /* OVER is first */
+      CHECK(access(f2, F_OK), "OVER makes no second file");
+      E->setParameter(E, idx("res"), 0); blocks(2); in(SAMPLE_SCREEN_PUSH, 1, 0); blocks(4); CHECK(unit("res") == r1, "saved over: %g %g", unit("res"), r1);
+      in(SAMPLE_SCREEN_STEP, -1, 0); in(SAMPLE_SCREEN_WHEEL, 1, 0); in(SAMPLE_SCREEN_PUSH, 1, 0); CHECK(!access(f2, F_OK), "NEW beside it");
+      in(SAMPLE_SCREEN_WHEEL, -100, 0); in(SAMPLE_SCREEN_PUSH, 1, 0); blocks(4); draw("21_factory");
+      char *c = NULL; E->dispatcher(E, effGetChunk, 1, 0, &c, 0); CHECK(strstr(c, "\npreset=DEMO EVOLVE\n") != NULL, "the project names the factory preset");
+      in(SAMPLE_SCREEN_STEP, 1, 0); draw("22_loaded_group"); in(SAMPLE_SCREEN_STEP, 1, 0); CHECK(controls_are("src_bars", "res", "level"), "+ closes, + again: LOOP"); }
     /* the smallest page a host may give, and a strip */
     F.width = 240; F.height = 160; F.redraw_all = 1; draw("13_small"); in(SAMPLE_SCREEN_PUSH, 1, 0); draw(NULL); in(SAMPLE_SCREEN_STEP, 1, 0);
     F.height = 96; F.area = SAMPLE_SCREEN_STRIP; F.redraw_all = 1; draw("14_strip");

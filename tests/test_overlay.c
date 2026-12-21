@@ -329,10 +329,14 @@ static int row_of(const pp_t *p, const char *name, int factory) {
 }
 /* tap a list row (scrolling to it first, as a person would with the arrows) */
 static int tap_row(pp_t *p, int i) {
-    while (i < p->scroll) tap(p, PP_HIT_PGUP, 0);
-    while (i >= p->scroll + PP_ROWS) tap(p, PP_HIT_PGDN, 0);
+    while (i < p->scroll) tap(p, PP_HIT_PREV, 0);
+    while (i >= p->scroll + PP_ROWS) tap(p, PP_HIT_NEXT, 0);
     return tap(p, PP_HIT_ROW, i);
 }
+/* select it, then LOAD */
+static int load_row(pp_t *p, int i) { return tap_row(p, i) && tap(p, PP_HIT_LOAD, 0); }
+/* SAVE, and SAVE NEW when the box asks */
+static int save_new(pp_t *p) { int r = tap(p, PP_HIT_SAVE, 0); if (p->confirm == PP_CONFIRM_SAVE) r = tap(p, PP_HIT_NEW, 0); return r; }
 static unsigned rnd_state = 12345;
 static unsigned rnd(void) { rnd_state = rnd_state * 1103515245u + 12345u; return rnd_state >> 8; }
 static void randomize(void *inst) {
@@ -381,7 +385,7 @@ static void test_presets(const char *plug_src) {
     /* factory presets: listed first, load, read only */
     CHECK(pp.list.n == 2 && pp.list.e[0].factory && !strcmp(pp.list.e[0].name, "DEMO EVOLVE") && !strcmp(pp.list.e[1].name, "INIT"), "the factory presets are listed (%d)", pp.list.n);
     API.set_param(s, "seed", "999");
-    CHECK(tap_row(&pp, row_of(&pp, "INIT", 1)), "tap INIT");
+    CHECK(load_row(&pp, row_of(&pp, "INIT", 1)), "tap INIT");
     wait_loaded(s);
     snprintf(p, sizeof p, "%s/Loops/MDR Test Beat 120 bpm.wav", PR_PLUG);
     CHECK(s->val[idx_of("o1_type")] == 0 && s->val[idx_of("r1_src")] == 0 && s->val[idx_of("seed")] == MP[idx_of("seed")].def, "INIT loads: operators and routes off, seed default");
@@ -391,11 +395,30 @@ static void test_presets(const char *plug_src) {
         for (int i = 0; i < MP_N; i++) want += !MP[i].is_string && !MP[i].momentary;
         while (mpc_engine_changed(s, k, sizeof k) > 0 && n < 1000) n++;
         CHECK(n == want, "every value is reported to MPC after a preset load (%d of %d)", n, want); }
-    tap(&pp, PP_HIT_OVER, 0); tap(&pp, PP_HIT_DELETE, 0); tap(&pp, PP_HIT_RENAME, 0);
-    CHECK(!pp.confirm && !pp.kb, "factory presets cannot be saved over, deleted or renamed");
+    tap(&pp, PP_HIT_DELETE, 0); tap(&pp, PP_HIT_RENAME, 0);
+    CHECK(!pp.confirm && !pp.kb, "factory presets cannot be deleted or renamed");
+    tap(&pp, PP_HIT_SAVE, 0);
+    CHECK(!pp.confirm && pp.kb == PP_KB_NEW, "a factory preset cannot be saved over: SAVE goes straight to a new name");
+    tap(&pp, PP_HIT_KEY, PP_KEY_CANCEL);
+
+    /* selecting never loads; the arrows move the selection and stop at the ends */
+    API.set_param(s, "seed", "999");
+    tap_row(&pp, row_of(&pp, "DEMO EVOLVE", 1));
+    CHECK(pp.sel == 0 && s->val[idx_of("seed")] == 999 && !strcmp(pp.loaded, "INIT"), "a tap on a row only selects it");
+    tap(&pp, PP_HIT_NEXT, 0); CHECK(pp.sel == 1 && s->val[idx_of("seed")] == 999, "the arrow selects the next one, nothing loads");
+    tap(&pp, PP_HIT_NEXT, 0); CHECK(pp.sel == 1, "it stops at the last");
+    tap(&pp, PP_HIT_PREV, 0); tap(&pp, PP_HIT_PREV, 0); CHECK(pp.sel == 0, "and at the first");
+    {   static pp_t q; memset(&q, 0, sizeof q); q.list.n = 20; q.sel = -1;
+        for (int i = 0; i < 20; i++) tap(&q, PP_HIT_NEXT, 0);
+        CHECK(q.sel == 19 && q.scroll == 20 - PP_ROWS, "the list follows the selection down (%d, %d)", q.sel, q.scroll);
+        for (int i = 0; i < 30; i++) tap(&q, PP_HIT_PREV, 0);
+        CHECK(q.sel == 0 && q.scroll == 0, "and up");
+        CHECK(mdr_ui_pp_drag(&q, 5, 0) == 5 && mdr_ui_pp_drag(&q, 5, -112) == 7 && mdr_ui_pp_drag(&q, 5, 5000) == 0 && mdr_ui_pp_drag(&q, 5, -5000) == 14, "a drag scrolls, within the list"); }
+    tap(&pp, PP_HIT_LOAD, 0); wait_loaded(s);
+    CHECK(!strcmp(pp.loaded, "DEMO EVOLVE") && s->val[idx_of("seed")] != 999, "LOAD loads the selected one");
 
     /* SAVE NEW: the keyboard, a typed name */
-    CHECK(tap(&pp, PP_HIT_NEW, 0) && pp.kb == PP_KB_NEW && !strcmp(pp.kb_text, "MDR TEST BEAT 120 BPM"), "SAVE NEW opens the keyboard with the loop's name (%s)", pp.kb_text);
+    CHECK(save_new(&pp) && pp.kb == PP_KB_NEW && !strcmp(pp.kb_text, "MDR TEST BEAT 120 BPM"), "SAVE NEW opens the keyboard with the loop's name (%s)", pp.kb_text);
     type_text(&pp, "MY BEAT 1");
     CHECK(!strcmp(pp.kb_text, "MY BEAT 1"), "typed (%s)", pp.kb_text);
     tap(&pp, PP_HIT_KEY, PP_KEY_SPACE); tap(&pp, PP_HIT_KEY, PP_KEY_SPACE);
@@ -416,7 +439,7 @@ static void test_presets(const char *plug_src) {
         snprintf(cmd, sizeof cmd, "ls -a '%s' | grep -c tmp", PR_USER);
         FILE *f = popen(cmd, "r"); int ntmp = -1; if (f) { if (fscanf(f, "%d", &ntmp) != 1) ntmp = -1; pclose(f); }
         CHECK(ntmp == 0, "no temporary files left (%d)", ntmp); }
-    tap(&pp, PP_HIT_NEW, 0); type_text(&pp, ""); tap(&pp, PP_HIT_KEY, PP_KEY_OK);
+    save_new(&pp); type_text(&pp, ""); tap(&pp, PP_HIT_KEY, PP_KEY_OK);
     CHECK(pp.kb == PP_KB_NEW && pp.msg_bad, "an empty name is refused (%s)", pp.msg);
     tap(&pp, PP_HIT_KEY, PP_KEY_CANCEL);
     CHECK(!pp.kb, "CANCEL closes the keyboard");
@@ -427,12 +450,12 @@ static void test_presets(const char *plug_src) {
         randomize(s);
         memcpy(shadow.val, s->val, sizeof shadow.val); snprintf(shadow.cur_path, sizeof shadow.cur_path, "%s", s->cur_path);
         int r = row_of(&pp, "RT", 0);
-        if (r < 0) { tap(&pp, PP_HIT_NEW, 0); type_text(&pp, "RT"); tap(&pp, PP_HIT_KEY, PP_KEY_OK); }
-        else { tap_row(&pp, r); wait_loaded(s); randomize(s);   /* select it (loading it), then a new sound to save over it */
+        if (r < 0) { save_new(&pp); type_text(&pp, "RT"); tap(&pp, PP_HIT_KEY, PP_KEY_OK); }
+        else { load_row(&pp, r); wait_loaded(s); randomize(s);   /* select it (loading it), then a new sound to save over it */
                memcpy(shadow.val, s->val, sizeof shadow.val); snprintf(shadow.cur_path, sizeof shadow.cur_path, "%s", s->cur_path);
-               tap(&pp, PP_HIT_OVER, 0); tap(&pp, PP_HIT_YES, 0); }
+               tap(&pp, PP_HIT_SAVE, 0); tap(&pp, PP_HIT_OVER, 0); }
         randomize(s);   /* something else */
-        tap_row(&pp, row_of(&pp, "RT", 0)); wait_loaded(s);
+        load_row(&pp, row_of(&pp, "RT", 0)); wait_loaded(s);
         if (!same_vals(&shadow, s, w)) { if (!rt_bad++) CHECK(0, "round trip %d: %s", it, w); }
         if (strcmp(shadow.cur_path, s->cur_path)) { if (!loop_bad++) CHECK(0, "round trip %d: loop %s, %s", it, shadow.cur_path, s->cur_path); }
     }
@@ -446,7 +469,7 @@ static void test_presets(const char *plug_src) {
         API.set_param(a, "state", t);
         snprintf(p, sizeof p, "%s/EQ.mdr", PR_USER); pr_write(p, t);
         ov_preset_open(&pp, &HOOKS);
-        tap_row(&pp, row_of(&pp, "EQ", 0));
+        load_row(&pp, row_of(&pp, "EQ", 0));
         wait_loaded(a); wait_loaded(b);
         CHECK(same_vals(a, b, w) && !strcmp(a->cur_path, b->cur_path), "preset and project: same settings and loop (%s)", w);
         static int16_t oa[256], ob[256]; double ppq = 0; int diff = 0;
@@ -464,23 +487,45 @@ static void test_presets(const char *plug_src) {
         API.get_param(s, "state", t, sizeof t);
         pr_state_set_loop(t, "/no/such/folder/MOVED 120 bpm.wav", t2, sizeof t2);
         snprintf(p, sizeof p, "%s/MOVED.mdr", PR_USER); pr_write(p, t2);
-        ov_preset_open(&pp, &HOOKS); tap_row(&pp, row_of(&pp, "MOVED", 0)); wait_loaded(s);
+        ov_preset_open(&pp, &HOOKS); load_row(&pp, row_of(&pp, "MOVED", 0)); wait_loaded(s);
         snprintf(p, sizeof p, "%s/sub/MOVED 120 bpm.wav", PR_LOOPS);
         CHECK(!strcmp(s->cur_path, p) && !pp.msg_bad, "a moved loop is found by its name (%s; %s)", s->cur_path, pp.msg);
         char before[1024]; snprintf(before, sizeof before, "%s", s->cur_path);
         pr_state_set_loop(t, "/no/such/folder/GONE.wav", t2, sizeof t2);
         char *sd = strstr(t2, "\nseed="); if (sd) { char *e = strchr(sd + 1, '\n'); char rest[PR_TEXT_MAX]; snprintf(rest, sizeof rest, "%s", e); snprintf(sd, sizeof t2 - (size_t)(sd - t2), "\nseed=77%s", rest); }
         snprintf(p, sizeof p, "%s/GONE.mdr", PR_USER); pr_write(p, t2);
-        ov_preset_open(&pp, &HOOKS); tap_row(&pp, row_of(&pp, "GONE", 0)); wait_loaded(s);
+        ov_preset_open(&pp, &HOOKS); load_row(&pp, row_of(&pp, "GONE", 0)); wait_loaded(s);
         CHECK(!strcmp(s->cur_path, before) && s->val[idx_of("seed")] == 77, "a missing loop: the settings load, the loop playing stays");
         CHECK(pp.msg_bad && strstr(pp.msg, "LOOP MISSING: GONE.wav"), "and says LOOP MISSING (%s)", pp.msg);
         snprintf(p, sizeof p, "%s/BROKEN.mdr", PR_USER); pr_write(p, "not a preset\n");
-        ov_preset_open(&pp, &HOOKS); tap_row(&pp, row_of(&pp, "BROKEN", 0));
+        ov_preset_open(&pp, &HOOKS); load_row(&pp, row_of(&pp, "BROKEN", 0));
         CHECK(pp.msg_bad && strstr(pp.msg, "COULD NOT READ"), "a file that is not a preset is refused (%s)", pp.msg);
     }
 
+    /* the SAVE box, and the preset's name kept with the project */
+    load_row(&pp, row_of(&pp, "MY BEAT 1", 0)); wait_loaded(s);
+    {   static char t[PR_TEXT_MAX], f0[PR_TEXT_MAX], f1[PR_TEXT_MAX]; char mb[1200]; snprintf(mb, sizeof mb, "%s/MY BEAT 1.mdr", PR_USER);
+        tap_row(&pp, row_of(&pp, "RT", 0));
+        tap(&pp, PP_HIT_SAVE, 0);
+        CHECK(pp.confirm == PP_CONFIRM_SAVE && !strcmp(pp.target, "MY BEAT 1"), "SAVE offers the preset that is loaded, not the one selected (%s)", pp.target);
+        pr_read(mb, f0, sizeof f0); API.set_param(s, "seed", "321");
+        tap(&pp, PP_HIT_NO, 0); pr_read(mb, f1, sizeof f1);
+        CHECK(!pp.confirm && !strcmp(f0, f1), "CANCEL writes nothing");
+        tap(&pp, PP_HIT_SAVE, 0); tap(&pp, PP_HIT_OVER, 0); pr_read(mb, f1, sizeof f1);
+        CHECK(!pp.confirm && strstr(f1, "\nseed=321\n") && !strstr(f1, "preset="), "SAVE OVER writes the sound now, without a name line");
+        API.get_param(s, "state", t, sizeof t);
+        CHECK(strstr(t, "\npreset=MY BEAT 1\n") != NULL, "the project state names the preset");
+        snprintf(p, sizeof p, "%s/Loops", PR_PLUG);
+        inst_t *r = API.create(p); API.set_param(r, "state", t); wait_loaded(r);   /* a project reopened */
+        static pp_t q; memset(&q, 0, sizeof q); q.sel = -1; q.kb_hot = -1; ov_preset_open(&q, &HOOKS);
+        CHECK(!strcmp(q.loaded, "MY BEAT 1") && q.sel == row_of(&q, "MY BEAT 1", 0) && same_vals(s, r, w), "reopened: the same sound, the preset shown and selected (%s)", q.loaded);
+        char *n = strstr(t, "preset="); char *e = strchr(n, '\n'); memmove(n, e + 1, strlen(e + 1) + 1);
+        API.set_param(r, "state", t); ov_preset_open(&q, &HOOKS);
+        CHECK(!q.loaded[0], "a project from an older version: no preset shown");
+        API.destroy(r); ov_preset_open(&pp, &HOOKS); }
+
     /* rename, name taken, replace, delete */
-    tap_row(&pp, row_of(&pp, "MY BEAT 1", 0)); wait_loaded(s);
+    load_row(&pp, row_of(&pp, "MY BEAT 1", 0)); wait_loaded(s);
     tap(&pp, PP_HIT_RENAME, 0);
     CHECK(pp.kb == PP_KB_RENAME && !strcmp(pp.kb_text, "MY BEAT 1"), "RENAME opens the keyboard with the name");
     type_text(&pp, "RT"); tap(&pp, PP_HIT_KEY, PP_KEY_OK);
@@ -488,7 +533,7 @@ static void test_presets(const char *plug_src) {
     type_text(&pp, "MY BEAT 2"); tap(&pp, PP_HIT_KEY, PP_KEY_OK);
     snprintf(p, sizeof p, "%s/MY BEAT 2.mdr", PR_USER);
     CHECK(!pp.kb && file_exists(p) && row_of(&pp, "MY BEAT 1", 0) < 0 && !strcmp(pp.loaded, "MY BEAT 2"), "renamed (%s)", pp.msg);
-    tap(&pp, PP_HIT_NEW, 0); type_text(&pp, "MY BEAT 2"); tap(&pp, PP_HIT_KEY, PP_KEY_OK);
+    save_new(&pp); type_text(&pp, "MY BEAT 2"); tap(&pp, PP_HIT_KEY, PP_KEY_OK);
     CHECK(pp.confirm == PP_CONFIRM_OVERWRITE && !strcmp(pp.target, "MY BEAT 2"), "saving under a taken name asks to replace it");
     tap(&pp, PP_HIT_NO, 0);
     CHECK(!pp.confirm, "CANCEL keeps it");
@@ -504,14 +549,14 @@ static void test_presets(const char *plug_src) {
         pthread_t ta, th; pthread_create(&ta, NULL, audio_thread, s); pthread_create(&th, NULL, host_thread, s);
         int a_row = row_of(&pp, "RT", 0), e_row = row_of(&pp, "EQ", 0);
         for (int i = 0; i < 300; i++) {
-            tap_row(&pp, (i & 1) ? a_row : e_row);
-            if (i % 30 == 29) { tap(&pp, PP_HIT_OVER, 0); tap(&pp, PP_HIT_NO, 0); }
+            load_row(&pp, (i & 1) ? a_row : e_row);
+            if (i % 30 == 29) { tap(&pp, PP_HIT_SAVE, 0); tap(&pp, PP_HIT_NO, 0); }
             usleep(200);
         }
         __atomic_store_n(&stop_all, 1, __ATOMIC_RELEASE);
         pthread_join(th, NULL); pthread_join(ta, NULL);
         static char t[PR_TEXT_MAX]; static inst_t ref;
-        tap_row(&pp, e_row); wait_loaded(s);
+        load_row(&pp, e_row); wait_loaded(s);
         snprintf(p, sizeof p, "%s/EQ.mdr", PR_USER); pr_read(p, t, sizeof t);
         memcpy(ref.val, s->val, sizeof ref.val);
         API.set_param(s, "state", t); wait_loaded(s);

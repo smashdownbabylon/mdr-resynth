@@ -880,13 +880,18 @@ void mdr_ui_draw_browser(g_canvas_t *c, const br_t *b, const char *playing) {
 #define PP_BX (X0 + PP_LW + 12)
 #define PP_BW (X0 + XW - PP_BX)
 #define PP_BH 72
-static void pp_btn_rect(int i, int *x, int *y, int *w, int *h) {   /* 0 SAVE NEW, 1 SAVE OVER, 2 RENAME, 3 DELETE, 4 up, 5 down */
+static void pp_btn_rect(int i, int *x, int *y, int *w, int *h) {   /* 0 LOAD, 1 SAVE, 2 RENAME, 3 DELETE, 4 previous, 5 next */
     *h = PP_BH;
     if (i < 4) { *x = PP_BX; *y = TOP + i * (PP_BH + GAP); *w = PP_BW; return; }
     int hw = (PP_BW - GAP) / 2;
     *x = PP_BX + (i - 4) * (hw + GAP); *y = TOP + 4 * (PP_BH + GAP); *w = i == 5 ? PP_BW - hw - GAP : hw;
 }
 static int in_rect(int px, int py, int x, int y, int w, int h) { return px >= x && px < x + w && py >= y && py < y + h; }
+int mdr_ui_pp_in_list(int x, int y) { return in_rect(x, y, PP_LX, PP_LY, PP_LW, PP_ROWS * PP_RH); }
+int mdr_ui_pp_drag(const pp_t *p, int scroll0, int dy) {
+    int ms = p->list.n > PP_ROWS ? p->list.n - PP_ROWS : 0, s = scroll0 - (dy + (dy < 0 ? -PP_RH / 2 : PP_RH / 2)) / PP_RH;
+    return s < 0 ? 0 : s > ms ? ms : s;
+}
 /* the confirm box */
 #define CF_X 240
 #define CF_Y 120
@@ -901,6 +906,9 @@ static void cf_btn_rect(int i, int *x, int *y, int *w, int *h) {   /* 0 CANCEL, 
 #define KB_X0 16
 #define KB_Y0 150
 #define KB_RH 84
+static void sv_btn_rect(int i, int *x, int *y, int *w, int *h) {   /* the SAVE box: 0 CANCEL, 1 SAVE NEW, 2 SAVE OVER */
+    *w = 232; *h = 80; *y = CF_Y + CF_H - 24 - 80; *x = CF_X + 32 + i * (232 + 20);
+}
 int mdr_ui_pp_key(int k, int *x, int *y, int *w, int *h, int *code) {
     static const char *const rows[4] = { "1234567890-", "QWERTYUIOP", "ASDFGHJKL.", "ZXCVBNM" };
     static const int indent[4] = { 0, KB_U / 2, KB_U * 3 / 4, KB_U * 5 / 4 };
@@ -932,11 +940,16 @@ int mdr_ui_pp_hit(const pp_t *p, int x, int y, int *arg) {
         for (int k = 0; mdr_ui_pp_key(k, &bx, &by, &bw, &bh, arg); k++) if (in_rect(x, y, bx, by, bw, bh)) return PP_HIT_KEY;
         *arg = -1; return PP_HIT_NONE;
     }
+    if (p->confirm == PP_CONFIRM_SAVE) {
+        static const int S[3] = { PP_HIT_NO, PP_HIT_NEW, PP_HIT_OVER };
+        for (int i = 0; i < 3; i++) { sv_btn_rect(i, &bx, &by, &bw, &bh); if (in_rect(x, y, bx, by, bw, bh)) return S[i]; }
+        return in_rect(x, y, CF_X, CF_Y, CF_W, CF_H) ? PP_HIT_NONE : PP_HIT_NO;
+    }
     if (p->confirm) {
         for (int i = 0; i < 2; i++) { cf_btn_rect(i, &bx, &by, &bw, &bh); if (in_rect(x, y, bx, by, bw, bh)) return i ? PP_HIT_YES : PP_HIT_NO; }
         return in_rect(x, y, CF_X, CF_Y, CF_W, CF_H) ? PP_HIT_NONE : PP_HIT_NO;   /* a tap outside the box cancels */
     }
-    static const int H[6] = { PP_HIT_NEW, PP_HIT_OVER, PP_HIT_RENAME, PP_HIT_DELETE, PP_HIT_PGUP, PP_HIT_PGDN };
+    static const int H[6] = { PP_HIT_LOAD, PP_HIT_SAVE, PP_HIT_RENAME, PP_HIT_DELETE, PP_HIT_PREV, PP_HIT_NEXT };
     for (int i = 0; i < 6; i++) { pp_btn_rect(i, &bx, &by, &bw, &bh); if (in_rect(x, y, bx, by, bw, bh)) return H[i]; }
     if (in_rect(x, y, PP_LX, PP_LY, PP_LW, PP_ROWS * PP_RH)) {
         int i = p->scroll + (y - PP_LY) / PP_RH;
@@ -979,6 +992,18 @@ static void draw_confirm(g_canvas_t *c, const pp_t *p) {
     g_rrect(c, CF_X, CF_Y, CF_W, CF_H, RR(18), C_CARD);
     g_rrect_stroke(c, CF_X, CF_Y, CF_W, CF_H, RR(18), 2, C_ACCENT);
     char a[96];
+    if (p->confirm == PP_CONFIRM_SAVE) {
+        static const char *const T[3] = { "CANCEL", "SAVE NEW", "SAVE OVER" };
+        g_text(c, FVL, CF_X + 32, CF_Y + 70, "SAVE PRESET", TH->value, G_LEFT, CF_W - 64);
+        snprintf(a, sizeof a, "OVER %s, OR AS A NEW PRESET?", p->target);
+        g_text(c, FLB, CF_X + 32, CF_Y + 118, a, C_TEXT, G_LEFT, CF_W - 64);
+        for (int i = 0; i < 3; i++) {
+            int x, y, w, h; sv_btn_rect(i, &x, &y, &w, &h);
+            g_rrect(c, x, y, w, h, RR(10), i ? C_ACCENT : C_CARD_HI);
+            g_text(c, FLB, x + w / 2, y + h / 2 + 9, T[i], i ? TH->on_accent : C_TEXT, G_CENTER, w - 16);
+        }
+        return;
+    }
     if (p->confirm == PP_CONFIRM_DELETE) snprintf(a, sizeof a, "DELETE %s?", p->target);
     else snprintf(a, sizeof a, "REPLACE %s?", p->target);
     g_text(c, FVL, CF_X + 32, CF_Y + 70, a, TH->value, G_LEFT, CF_W - 64);
@@ -995,7 +1020,8 @@ void mdr_ui_draw_presets(g_canvas_t *c, const pp_t *p) {
     int nu = 0; for (int i = 0; i < p->list.n; i++) nu += !p->list.e[i].factory;
     snprintf(b, sizeof b, "PRESETS \x81 %d FACTORY \x81 %d YOURS", p->list.n - nu, nu);
     g_text(c, FLB, PP_LX + 4, TOP + 34, b, C_DIM, G_LEFT, 0);
-    if (p->msg[0]) g_text(c, FSM, PP_LX + PP_LW, TOP + 32, p->msg, p->msg_bad ? C_PROT : C_ACCENT, G_RIGHT, PP_LW - g_text_w(FLB, b) - 24);
+    char now[64]; snprintf(now, sizeof now, "LOADED %s", p->loaded);
+    if (p->msg[0] || p->loaded[0]) g_text(c, FSM, PP_LX + PP_LW, TOP + 32, p->msg[0] ? p->msg : now, p->msg[0] && p->msg_bad ? C_PROT : C_ACCENT, G_RIGHT, PP_LW - g_text_w(FLB, b) - 24);
     for (int r = 0; r < PP_ROWS; r++) {
         int i = p->scroll + r, y = PP_LY + r * PP_RH;
         if (i >= p->list.n) break;
@@ -1009,14 +1035,14 @@ void mdr_ui_draw_presets(g_canvas_t *c, const pp_t *p) {
     }
     if (!p->list.n) {
         g_text(c, FLB, PP_LX + 16, PP_LY + 44, "NO PRESETS YET", C_FAINT, G_LEFT, 0);
-        g_text(c, FSM, PP_LX + 16, PP_LY + 84, "SAVE NEW STORES THE SOUND AS IT IS NOW", C_FAINT, G_LEFT, 0);
+        g_text(c, FSM, PP_LX + 16, PP_LY + 84, "SAVE STORES THE SOUND AS IT IS NOW", C_FAINT, G_LEFT, 0);
     }
     int user_sel = p->sel >= 0 && p->sel < p->list.n && !p->list.e[p->sel].factory;
-    pp_button(c, 0, "SAVE NEW", 1, 1);
-    pp_button(c, 1, "SAVE OVER", user_sel, 0);
+    pp_button(c, 0, "LOAD", p->sel >= 0 && p->sel < p->list.n, 1);
+    pp_button(c, 1, "SAVE", 1, 0);
     pp_button(c, 2, "RENAME", user_sel, 0);
     pp_button(c, 3, "DELETE", user_sel, 0);
-    int canup = p->scroll > 0, candn = p->scroll + PP_ROWS < p->list.n;
+    int canup = p->list.n && p->sel != 0, candn = p->list.n && p->sel < p->list.n - 1;
     for (int i = 4; i < 6; i++) {
         int x, y, w, h, on = i == 4 ? canup : candn; pp_btn_rect(i, &x, &y, &w, &h);
         g_rrect(c, x, y, w, h, RR(10), on ? C_CARD_HI : C_TRACK);
@@ -1041,8 +1067,9 @@ static const struct { const char *title; const char *k[3]; } SM[SM_GROUPS] = {
     SM_LFO(1), SM_LFO(2), SM_LFO(3), SM_LFO(4),
 #define SM_RT(n) { "ROUTE " #n, { "r" #n "_src", "r" #n "_dst", "r" #n "_amt" } }
     SM_RT(1), SM_RT(2), SM_RT(3), SM_RT(4), SM_RT(5), SM_RT(6), SM_RT(7), SM_RT(8),
+    { "PRESETS", { 0 } },
 };
-static const uint8_t SM_SEC[] = { 0, 4, 7, 10, 13, 16, 18, 20, 22, 24, SM_GROUPS };   /* each section's first group */
+static const uint8_t SM_SEC[] = { 0, 4, 7, 10, 13, 16, 18, 20, 22, 24, SM_PRESETS, SM_GROUPS };   /* each section's first group */
 #define SM_NSEC ((int)sizeof SM_SEC - 1)
 
 int mdr_ui_small_param(int group, int k) {
@@ -1120,12 +1147,50 @@ void mdr_ui_draw_small(g_canvas_t *c, const mdr_ui_t *u, const sm_view_t *v) {
     int tw = g_text(c, &F_TINY, 4, iy + 12, SM[v->group].title, col, G_LEFT, 0);
     if (v->msg && *v->msg) g_text(c, &F_TINY, W - 4, iy + 12, v->msg, TH->op[3], G_RIGHT, W - tw - 20);
     else {
-        g_text(c, &F_TINY, W - 4, iy + 12, "PUSH: LOOPS", C_DIM, G_RIGHT, 0);
+        g_text(c, &F_TINY, W - 4, iy + 12, v->group == SM_PRESETS ? "PUSH: LOAD / SAVE" : "PUSH: LOOPS", C_DIM, G_RIGHT, 0);
         for (int g = SM_SEC[sec], x = tw + 12; g < SM_SEC[sec + 1]; g++, x += 7) g_fill(c, x, iy + 6, 4, 4, g == v->group ? col : C_FAINT);
+    }
+    if (v->group == SM_PRESETS) {   /* one wide card: what is loaded */
+        int on = v->preset && *v->preset;
+        g_fill(c, 2, cy, W - 4, cardh, C_CARD); g_rrect_stroke(c, 2, cy, W - 4, cardh, 0, 1, TH->border);
+        g_text(c, &F_TINY, 7, cy + 13, "LOADED", C_DIM, G_LEFT, 0);
+        g_text(c, FSM, 7, cy + 35, on ? v->preset : "NO PRESET", on ? TH->value : C_DIM, G_LEFT, W - 16);
+        return;
     }
     for (int k = 0, w = (W - 8) / 3; k < 3; k++) sm_card(c, u, v, k, 2 + k * (w + 2), cy, w, cardh);
 }
 
+void mdr_ui_draw_small_presets(g_canvas_t *c, const pp_t *p, int sel, int top, const char *const *menu, int n, int msel) {
+    const int W = c->w, H = c->h, rows = mdr_ui_small_rows(H);
+    g_clear(c, C_BG);
+    int x = 4 + g_text(c, &F_TINY, 4, 12, "PRESETS", C_ACCENT, G_LEFT, 0);
+    if (p->msg[0]) g_text(c, &F_TINY, W - 4, 12, p->msg, p->msg_bad ? C_PROT : C_ACCENT, G_RIGHT, W - x - 16);
+    for (int r = 0; r < rows && top + r < p->list.n; r++) {
+        const pr_entry_t *e = &p->list.e[top + r];
+        int y = 18 + r * SM_ROW_H, on = top + r == sel, now = p->loaded[0] && !strcmp(e->name, p->loaded);
+        if (on) g_fill(c, 0, y, W - 6, SM_ROW_H, C_ACCENT);
+        uint32_t t = on ? TH->on_accent : now ? TH->value : C_TEXT;
+        if (now) g_tri(c, 4, y + 4, 4, y + 14, 11, y + 9, t);
+        g_text(c, &F_TINY, 18, y + 13, e->name, t, G_LEFT, W - 90);
+        if (e->factory) g_text(c, &F_TINY, W - 12, y + 13, "FACTORY", on ? t : C_DIM, G_RIGHT, 0);
+    }
+    if (p->list.n > rows) {
+        int hh = rows * SM_ROW_H, bh = hh * rows / p->list.n; if (bh < 8) bh = 8;
+        g_fill(c, W - 3, 18, 3, hh, C_TRACK);
+        g_fill(c, W - 3, 18 + (hh - bh) * top / (p->list.n - rows), 3, bh, C_DIM);
+    }
+    if (n > 0) {
+        int h = 24 + n * SM_ROW_H + 6, y0 = (H - h) / 2;
+        g_fill(c, 10, y0, W - 20, h, C_CARD); g_rrect_stroke(c, 10, y0, W - 20, h, 0, 1, C_ACCENT);
+        g_text(c, &F_TINY, 18, y0 + 16, "SAVE PRESET", C_ACCENT, G_LEFT, 0);
+        for (int i = 0; i < n; i++) {
+            int y = y0 + 24 + i * SM_ROW_H;
+            if (i == msel) g_fill(c, 12, y, W - 24, SM_ROW_H, C_ACCENT);
+            g_text(c, &F_TINY, 18, y + 13, menu[i], i == msel ? TH->on_accent : C_TEXT, G_LEFT, W - 36);
+        }
+    }
+    g_text(c, &F_TINY, 4, H - 4, n > 0 ? "PUSH: CHOOSE   +: CANCEL" : "PUSH: LOAD   -: SAVE   +: CLOSE", C_DIM, G_LEFT, W - 8);
+}
 void mdr_ui_draw_small_browser(g_canvas_t *c, const br_t *b, int sel, int top, const char *playing) {
     const int W = c->w, H = c->h, rows = mdr_ui_small_rows(H);
     g_clear(c, C_BG);

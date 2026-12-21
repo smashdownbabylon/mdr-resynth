@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
         for (int k = 0; k < 3; k++) {
             memset(&u, 0, sizeof u); mdr_vst_ui_fill(I, &u); u.sel = -1;
             mdr_ui_draw(&c, &u, UI_PAGE_PRESETS);
-            if (k == 1) { pp.confirm = PP_CONFIRM_OVERWRITE; snprintf(pp.target, sizeof pp.target, "DUSTY 90 BPM"); }
+            if (k == 1) { pp.confirm = PP_CONFIRM_SAVE; pp.msg[0] = 0; snprintf(pp.target, sizeof pp.target, "DUSTY 90 BPM"); }
             if (k == 2) { pp.confirm = PP_CONFIRM_NONE; pp.kb = PP_KB_NEW; snprintf(pp.kb_text, sizeof pp.kb_text, "MDR TEST BEAT 120"); pp.kb_hot = 14; }
             mdr_ui_draw_presets(&c, &pp); mdr_ui_finish(&c);
             snprintf(path, sizeof path, "%s/presets_%d.ppm", argv[2], k);

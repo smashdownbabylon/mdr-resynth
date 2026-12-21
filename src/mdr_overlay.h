@@ -62,15 +62,18 @@ int ov_touch_to_page(int dx, int dy, int ox, int *px, int *py);
 
 /* ---- presets ---- */
 #include "mdr_ui.h"
-typedef struct { char plug[512], factory[600], user[512]; char dirs[4][512]; int ndirs; char cur[1024]; } ov_preset_env_t;
+typedef struct { char plug[512], factory[600], user[512]; char dirs[4][512]; int ndirs; char cur[1024]; char loaded[PR_NAME_MAX + 1]; } ov_preset_env_t;
 struct ov_hooks;
-/* (re)list the presets, keeping the selection on the same preset */
+/* (re)list the presets, keeping the selection on the same preset (none yet: the loaded one) */
 void ov_preset_open(pp_t *p, const struct ov_hooks *h);
 /* a finger down at page pixel x, y (the keyboard lights the key) and a tap (the finger lifted where it went down) */
 void ov_preset_down(pp_t *p, int x, int y);
 void ov_preset_tap(pp_t *p, int x, int y, const struct ov_hooks *h);
 /* load list entry i: read, find its loop, apply; 0 on success */
 int ov_preset_load(pp_t *p, int i, const struct ov_hooks *h);
+int ov_preset_save(pp_t *p, const char *name, const struct ov_hooks *h);   /* the sound now, as user preset name */
+int ov_preset_over(const pp_t *p);                                     /* the preset SAVE offers to save over, -1 none */
+void ov_preset_new_name(const struct ov_hooks *h, char *out);          /* a free name from the loop's */
 
 /* ---- the thread (Linux only; elsewhere these do nothing) ---- */
 typedef struct ov_hooks {
@@ -88,6 +91,8 @@ typedef struct ov_hooks {
     void (*preset_env)(ov_preset_env_t *env);
     int (*preset_get)(char *buf, int n);
     void (*preset_apply)(const char *text);
+    /* the preset the sound came from ("" none): the instance keeps it and saves it with the project */
+    void (*preset_name)(const char *name);
 } ov_hooks_t;
 void ov_start(const ov_hooks_t *h);   /* idempotent */
 void ov_stop(void);

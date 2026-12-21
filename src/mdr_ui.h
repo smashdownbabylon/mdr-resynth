@@ -56,13 +56,13 @@ void mdr_ui_draw_browser(g_canvas_t *c, const br_t *b, const char *playing);
 /* the PRESETS page: the list (mdr_preset.h), its buttons, and the confirm box and keyboard drawn over the page. The
  * overlay owns one; mdr_overlay.c (ov_preset_tap) acts on taps. */
 #include "mdr_preset.h"
-enum { PP_CONFIRM_NONE, PP_CONFIRM_OVERWRITE, PP_CONFIRM_DELETE };
+enum { PP_CONFIRM_NONE, PP_CONFIRM_OVERWRITE, PP_CONFIRM_DELETE, PP_CONFIRM_SAVE };   /* SAVE: over the target, or new */
 enum { PP_KB_CLOSED, PP_KB_NEW, PP_KB_RENAME };
 typedef struct {
     pr_list_t list;
-    int sel;                          /* the list row selected (tapped, loaded or saved), -1 none */
+    int sel;                          /* the list row selected (LOAD, RENAME and DELETE act on it), -1 none */
     int scroll;                       /* the first row shown */
-    char loaded[PR_NAME_MAX + 1];     /* the preset last loaded or saved, "" none */
+    char loaded[PR_NAME_MAX + 1];     /* the preset last loaded or saved (kept with the project), "" none */
     char msg[128]; int msg_bad;       /* the last action's result, shown in the header */
     int confirm;                      /* PP_CONFIRM_* */
     char target[PR_NAME_MAX + 1];     /* the preset an overwrite replaces */
@@ -71,25 +71,31 @@ typedef struct {
     int kb_hot;                       /* the key under the finger, -1 none */
 } pp_t;
 #define PP_ROWS 6
-enum { PP_HIT_NONE, PP_HIT_ROW, PP_HIT_NEW, PP_HIT_OVER, PP_HIT_RENAME, PP_HIT_DELETE, PP_HIT_PGUP, PP_HIT_PGDN,
-       PP_HIT_YES, PP_HIT_NO, PP_HIT_KEY };
+enum { PP_HIT_NONE, PP_HIT_ROW, PP_HIT_LOAD, PP_HIT_SAVE, PP_HIT_RENAME, PP_HIT_DELETE, PP_HIT_PREV, PP_HIT_NEXT,
+       PP_HIT_YES, PP_HIT_NO, PP_HIT_NEW, PP_HIT_OVER, PP_HIT_KEY };   /* NEW, OVER: the SAVE box */
 enum { PP_KEY_DEL = 1, PP_KEY_SPACE, PP_KEY_CANCEL, PP_KEY_OK };
 int mdr_ui_pp_hit(const pp_t *p, int x, int y, int *arg);   /* PP_HIT_*; ROW: *arg = list index, KEY: *arg = key code */
+int mdr_ui_pp_in_list(int x, int y);
+int mdr_ui_pp_drag(const pp_t *p, int scroll0, int dy);   /* the first row shown after a finger moved dy pixels */
 int mdr_ui_pp_key(int k, int *x, int *y, int *w, int *h, int *code);   /* the keyboard's key k (0..): 1 if it exists */
 void mdr_ui_draw_presets(g_canvas_t *c, const pp_t *p);    /* after mdr_ui_draw(.., UI_PAGE_PRESETS) */
 
 /* the small screen (320 x 218 on the MPC Sample): the live loop, and three parameters at a time on the pots K1-K3.
  * Drawn at the canvas's own size (240..320 x 160..240). */
-#define SM_GROUPS 32
+#define SM_GROUPS 33
+#define SM_PRESETS (SM_GROUPS - 1)   /* the last group: no pots, a push opens the presets */
 #define SM_ROW_H 18          /* the loop list's rows */
 typedef struct {
     int group;               /* which three parameters */
     int sel;                 /* the parameter SHIFT + wheel steps, outlined */
     int16_t pots[3]; uint8_t live[3];   /* sample_screen_frame_t's: where the pots sit (-1 unknown), whether they drive */
     const char *msg;         /* shown in place of the hint, NULL none */
+    const char *preset;      /* the preset loaded, "" none */
 } sm_view_t;
 int mdr_ui_small_param(int group, int k);       /* the parameter pot k turns, -1 none */
 int mdr_ui_small_section(int group, int dir);   /* the first group of the next (1) or previous (-1) section, round */
 int mdr_ui_small_rows(int h);                   /* list rows on a page h pixels tall */
 void mdr_ui_draw_small(g_canvas_t *c, const mdr_ui_t *u, const sm_view_t *v);
+/* the presets; menu: the SAVE menu's n lines over them, msel the one selected */
+void mdr_ui_draw_small_presets(g_canvas_t *c, const pp_t *p, int sel, int top, const char *const *menu, int n, int msel);
 void mdr_ui_draw_small_browser(g_canvas_t *c, const br_t *b, int sel, int top, const char *playing);

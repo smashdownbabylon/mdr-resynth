@@ -32,12 +32,14 @@ Everything you change is also saved with the MPC project, whether or not you sav
 
 ## Presets
 
-The **PRESETS** tab lists the factory presets (F) and yours (U). Tap one to load it.
+The **PRESETS** tab lists the factory presets (F) and yours (U). Tap one or use the arrows to select it (drag to scroll the
+list); nothing changes until you tap **LOAD**. The preset loaded is marked, also after reopening a project,
+and its name is in MPC's own preset column at the top (the name only: presets are loaded here).
 
-- **SAVE NEW** opens a keyboard with the loop's name filled in; type a name (A-Z, 0-9, space, `-`, `.`; up to 24
+- **SAVE** asks whether to save over the preset you loaded (or, with none loaded, the one selected) or to save a new one.
+  With only a factory preset or none it goes straight to a new one: a keyboard with the loop's name filled in; type a name (A-Z, 0-9, space, `-`, `.`; up to 24
   characters) and tap SAVE. A name that is already taken asks before replacing that preset.
-- **SAVE OVER** replaces the selected preset with the sound as it is now (it asks first). **RENAME** and **DELETE**
-  act on the selected preset (DELETE asks first). Factory presets cannot be changed.
+- **RENAME** and **DELETE** act on the selected preset (DELETE asks first). Factory presets cannot be changed.
 - Your presets are `.mdr` text files in `MPC Documents/MDR Resynth/Presets` on the internal drive (or the folder in a
   `presets=` line in `mdr_paths.conf`), outside the plugin folder, so updating MDR keeps them. A preset holds the same
   settings MDR saves in a project, and the loop's path.
@@ -48,10 +50,11 @@ The **PRESETS** tab lists the factory presets (F) and yours (U). Tap one to load
 
 ## Requirements
 
-- An **MPC Sample** with **Melodee** 0.11.0 or later (tested with 0.18.1), see [MPC Sample (Melodee)](#mpc-sample-melodee).
+- An **MPC Sample** with **Melodee** 0.11.0 or later (MDR 0.9.1 tested with 0.18.1), see
+  [MPC Sample (Melodee)](#mpc-sample-melodee). 0.9.2 has not run on an MPC Sample yet.
 - An **MPC XL** on MPC OS 3.10.1 or later, with **Preferences > Enhancements > External Plugin Support** on.
-  Developed and tested on the XL with MPC 3.10.1 up to 0.7.1; 0.7.1 is installed on an XL with 3.11 but not yet checked
-  there. 0.8 and 0.9 are tested offline only on the XL.
+  Developed and tested on the XL with MPC 3.10.1 up to 0.7.1. On MPC 3.11, saving and loading presets
+  was checked with 0.9.1. 0.9.2 (the new PRESETS page, the preset name in MPC) is tested offline only so far.
 - Other MPC models are untested. The on-screen pages assume the XL's display, so on other models use `overlay.off`
   (below); the page then stays blank, but sound, Q-Links and the data wheel still work.
 
@@ -96,8 +99,11 @@ On the page:
 | push | the loop list: encoder picks, push loads (the list stays open), − goes up a folder, + closes, SHIFT + encoder moves 10 rows |
 
 The page shows the loop with the playhead and the slices being played; buffers longer than 4 bars show the 4 bars
-playing. Presets and the RESTORE trigger are not on the page yet; the settings are
-saved with the Melodee project.
+playing. The RESTORE trigger is not on the page yet; the settings are saved with the Melodee project.
+
+**Presets on the Sample:** the last section is PRESETS (− from the loop section reaches it) and shows the one loaded. Push opens
+the list: the encoder picks, push loads (the list stays open), − saves, + closes. Saving offers the preset you loaded, if it is
+one of yours, or a new one named after the loop. To rename or delete one, rename or delete its `.mdr` file on the card.
 
 Melodee runs plug-ins from a copy in memory (the card is mounted without exec rights), so `mdr.log` is under
 `/run/melodee-plugins/stage/` and not in the plugin folder on the card. The package ships `overlay.off`, so MDR never
@@ -113,7 +119,7 @@ git -C third_party/mpc-vst-plugins checkout 1b8d8b55a72acdc604dc15f9a1b16cb36955
 git clone https://github.com/mackron/dr_libs third_party/dr_libs
 git -C third_party/dr_libs checkout dfbebc36e7a17a0f9511798c1bd77d96f0e74413
 python3 -m venv build/venv && build/venv/bin/pip install pillow numpy ziglang==0.17.1 pyelftools
-VERSION=0.9.1 ./build_xl_aarch64.sh     # -> build/package-xl/ and build/package-sample/helmz.stu - VST - MDR Resynth/
+VERSION=0.9.2 ./build_xl_aarch64.sh     # -> build/package-xl/ and build/package-sample/helmz.stu - VST - MDR Resynth/
 ```
 
 The build checks the plugin against the MPC's binary rules (`tools/check_elf_xl.py`: glibc symbols, dependencies,
@@ -158,8 +164,9 @@ tests/run_sample_screen.sh              # the MPC Sample page in a test host, un
 ## Known limitations
 
 - Repitch only (no time-stretch); 4/4 assumed; 44.1 kHz internally.
-- Not yet checked on the device: Q-Link behaviour in detail, resampling MDR's output, saving and reopening a project,
-  and the PRESETS page (0.8.0).
+- Not yet checked on the device: Q-Link behaviour in detail, resampling MDR's output, restoring the sound when a
+  project is reopened, and the 0.9.2 changes: LOAD and SAVE on the PRESETS page, the preset name in projects and in
+  MPC's preset column, and the PRESETS section on the MPC Sample.
 
 ## Licence
 

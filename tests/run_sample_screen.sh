@@ -10,11 +10,12 @@ rm -rf "$P" build/cmp/shots build/cmp/card; mkdir -p "$P/Loops" build/cmp/shots 
 "$PY" tools/make_test_loop.py "$P/Loops/MDR Test Beat 120 bpm.wav"
 cp "$P/Loops/MDR Test Beat 120 bpm.wav" "$C/My Break 120 bpm.wav"
 for i in $(seq 1 12); do cp "$P/Loops/MDR Test Beat 120 bpm.wav" "$C/Some loop $i 120 bpm.wav"; done
-echo "loops=$PWD/build/cmp/card/Loops" > "$P/mdr_paths.conf"
+printf 'loops=%s\npresets=%s\n' "$PWD/build/cmp/card/Loops" "$PWD/build/cmp/user" > "$P/mdr_paths.conf"
+"$PY" tools/make_factory_presets.py "$P/Presets"
 I="-Ibuild/cmp/inc -Isrc -I$W -Ithird_party/dr_libs -w -std=gnu11 -g"
 for s in address,undefined thread; do
   cc $I -O1 -fsanitize=$s -fvisibility=hidden -DMDR_UI -shared -fPIC -o "$P/mdr.so" src/mdr_vst2_entry.c src/mdr_vst.c \
      src/mdr_engine.c src/mdr_ui.c src/mdr_gfx.c src/mdr_overlay.c src/mdr_browse.c src/mdr_preset.c -lm -lpthread
   cc $I -O1 -fsanitize=$s -o build/cmp/tss tests/test_sample_screen.c -lm
-  echo "== $s"; build/cmp/tss "$P/mdr.so" build/cmp/shots
+  rm -rf build/cmp/user; echo "== $s"; build/cmp/tss "$P/mdr.so" build/cmp/shots
 done

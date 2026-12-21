@@ -125,6 +125,11 @@ static void pp_show(pp_t *p, int i) {   /* select row i and scroll it into view 
     if (p->scroll > ms) p->scroll = ms;
     if (p->scroll < 0) p->scroll = 0;
 }
+static void pp_loaded(pp_t *p, const char *name, const ov_hooks_t *h) {
+    char nm[PR_NAME_MAX + 1]; snprintf(nm, sizeof nm, "%s", name);
+    snprintf(p->loaded, sizeof p->loaded, "%s", nm);
+    if (h->preset_name) h->preset_name(nm);
+}
 void ov_preset_open(pp_t *p, const ov_hooks_t *h) {
     char keep[PR_NAME_MAX + 1] = ""; int kf = 0;
     if (p->sel >= 0 && p->sel < p->list.n) { snprintf(keep, sizeof keep, "%s", p->list.e[p->sel].name); kf = p->list.e[p->sel].factory; }
@@ -133,10 +138,12 @@ void ov_preset_open(pp_t *p, const ov_hooks_t *h) {
     pr_scan(&p->list, env.factory, env.user);
     p->sel = -1;
     for (int i = 0; i < p->list.n && *keep; i++) if (!strcmp(p->list.e[i].name, keep) && p->list.e[i].factory == kf) p->sel = i;
+    if (h->preset_env) snprintf(p->loaded, sizeof p->loaded, "%s", env.loaded);
+    if (p->sel < 0 && !*keep && p->loaded[0]) p->sel = pr_find(&p->list, p->loaded);
     pp_show(p, p->sel);
 }
 /* save the sound now as user preset `name` (its file replaced if it exists) */
-static int pp_save(pp_t *p, const char *name, const ov_hooks_t *h) {
+int ov_preset_save(pp_t *p, const char *name, const ov_hooks_t *h) {
     ov_preset_env_t env; memset(&env, 0, sizeof env);
     if (h->preset_env) h->preset_env(&env);
     static char text[PR_TEXT_MAX], out[PR_TEXT_MAX];
@@ -151,7 +158,7 @@ static int pp_save(pp_t *p, const char *name, const ov_hooks_t *h) {
     int i = -1;
     for (int k = 0; k < p->list.n; k++) if (!p->list.e[k].factory && !strcmp(p->list.e[k].name, name)) i = k;
     pp_show(p, i);
-    snprintf(p->loaded, sizeof p->loaded, "%s", name);
+    pp_loaded(p, name, h);
     pp_say(p, 0, "SAVED %s", name);
     return 0;
 }
@@ -170,7 +177,7 @@ int ov_preset_load(pp_t *p, int i, const ov_hooks_t *h) {
     if (h->preset_apply) h->preset_apply(out);
     char name[PR_NAME_MAX + 1]; snprintf(name, sizeof name, "%s", e->name);
     pp_show(p, i);
-    snprintf(p->loaded, sizeof p->loaded, "%s", name);
+    pp_loaded(p, name, h);
     if (ok || !*stored) pp_say(p, 0, "LOADED %s", name);
     else {
         const char *b = strrchr(stored, '/'); b = b ? b + 1 : stored;
@@ -197,7 +204,7 @@ static void kb_ok(pp_t *p, const ov_hooks_t *h) {
         char old[PR_NAME_MAX + 1]; snprintf(old, sizeof old, "%s", p->list.e[p->sel].name);
         if (pr_rename(env.user, p->list.e[p->sel].path, nm)) { pp_say(p, 1, "NAME TAKEN: %s", nm); return; }
         p->kb = PP_KB_CLOSED;
-        if (!strcmp(p->loaded, old)) snprintf(p->loaded, sizeof p->loaded, "%s", nm);
+        if (!strcmp(p->loaded, old)) pp_loaded(p, nm, h);
         ov_preset_open(p, h);
         for (int k = 0; k < p->list.n; k++) if (!p->list.e[k].factory && !strcmp(p->list.e[k].name, nm)) pp_show(p, k);
         pp_say(p, 0, "RENAMED TO %s", nm);
@@ -209,7 +216,22 @@ static void kb_ok(pp_t *p, const ov_hooks_t *h) {
             pp_show(p, k); snprintf(p->target, sizeof p->target, "%s", p->list.e[k].name); p->confirm = PP_CONFIRM_OVERWRITE;
             return;
         }
-    pp_save(p, nm, h);
+    ov_preset_save(p, nm, h);
+}
+void ov_preset_new_name(const ov_hooks_t *h, char *out) {
+    ov_preset_env_t env; memset(&env, 0, sizeof env);
+    if (h->preset_env) h->preset_env(&env);
+    char base[PR_NAME_MAX + 1]; pr_default_name(env.cur, base);
+    pr_unique_name(env.user, base, out);
+}
+static void pp_new(pp_t *p, const ov_hooks_t *h) {   /* the keyboard, with a free name filled in */
+    ov_preset_new_name(h, p->kb_text);
+    p->kb = PP_KB_NEW; p->kb_hot = -1;
+}
+/* the user preset SAVE offers to save over: the one loaded, else the one selected; -1 none */
+int ov_preset_over(const pp_t *p) {
+    for (int i = 0; i < p->list.n && p->loaded[0]; i++) if (!p->list.e[i].factory && !strcmp(p->list.e[i].name, p->loaded)) return i;
+    return p->sel >= 0 && p->sel < p->list.n && !p->list.e[p->sel].factory ? p->sel : -1;
 }
 void ov_preset_tap(pp_t *p, int x, int y, const ov_hooks_t *h) {
     int arg, hit = mdr_ui_pp_hit(p, x, y, &arg);
@@ -224,15 +246,21 @@ void ov_preset_tap(pp_t *p, int x, int y, const ov_hooks_t *h) {
         else if (arg == PP_KEY_OK) kb_ok(p, h);
         return;
     }
+    if (p->confirm == PP_CONFIRM_SAVE) {
+        if (hit != PP_HIT_NO && hit != PP_HIT_NEW && hit != PP_HIT_OVER) return;
+        p->confirm = PP_CONFIRM_NONE;
+        if (hit == PP_HIT_NEW) pp_new(p, h); else if (hit == PP_HIT_OVER) ov_preset_save(p, p->target, h);
+        return;
+    }
     if (p->confirm) {
         if (hit == PP_HIT_NO) { p->confirm = PP_CONFIRM_NONE; return; }
         if (hit != PP_HIT_YES) return;
         int what = p->confirm; p->confirm = PP_CONFIRM_NONE;
-        if (what == PP_CONFIRM_OVERWRITE) { pp_save(p, p->target, h); return; }
+        if (what == PP_CONFIRM_OVERWRITE) { ov_preset_save(p, p->target, h); return; }
         int i = pr_find(&p->list, p->target);
         if (i < 0 || p->list.e[i].factory) return;
         if (pr_delete(p->list.e[i].path)) { pp_say(p, 1, "COULD NOT DELETE %s", p->target); return; }
-        if (!strcmp(p->loaded, p->target)) p->loaded[0] = 0;
+        if (!strcmp(p->loaded, p->target)) pp_loaded(p, "", h);
         char gone[PR_NAME_MAX + 1]; snprintf(gone, sizeof gone, "%s", p->target);
         p->sel = -1; ov_preset_open(p, h);
         pp_show(p, i < p->list.n ? i : p->list.n - 1);
@@ -241,20 +269,21 @@ void ov_preset_tap(pp_t *p, int x, int y, const ov_hooks_t *h) {
     }
     int user_sel = p->sel >= 0 && p->sel < p->list.n && !p->list.e[p->sel].factory;
     switch (hit) {
-    case PP_HIT_ROW: ov_preset_load(p, arg, h); break;
-    case PP_HIT_NEW: {
-        ov_preset_env_t env; memset(&env, 0, sizeof env);
-        if (h->preset_env) h->preset_env(&env);
-        char base[PR_NAME_MAX + 1]; pr_default_name(env.cur, base);
-        pr_unique_name(env.user, base, p->kb_text);
-        p->kb = PP_KB_NEW; p->kb_hot = -1;
+    case PP_HIT_ROW: pp_show(p, arg); p->msg[0] = 0; break;   /* only selects: LOAD loads */
+    case PP_HIT_LOAD: ov_preset_load(p, p->sel, h); break;
+    case PP_HIT_SAVE: {
+        int i = ov_preset_over(p);
+        if (i < 0) { pp_new(p, h); break; }
+        snprintf(p->target, sizeof p->target, "%s", p->list.e[i].name); p->confirm = PP_CONFIRM_SAVE;
         break;
     }
-    case PP_HIT_OVER: if (user_sel) { snprintf(p->target, sizeof p->target, "%s", p->list.e[p->sel].name); p->confirm = PP_CONFIRM_OVERWRITE; } break;
     case PP_HIT_DELETE: if (user_sel) { snprintf(p->target, sizeof p->target, "%s", p->list.e[p->sel].name); p->confirm = PP_CONFIRM_DELETE; } break;
     case PP_HIT_RENAME: if (user_sel) { snprintf(p->kb_text, sizeof p->kb_text, "%s", p->list.e[p->sel].name); p->kb = PP_KB_RENAME; p->kb_hot = -1; } break;
-    case PP_HIT_PGUP: p->scroll = p->scroll - PP_ROWS < 0 ? 0 : p->scroll - PP_ROWS; break;
-    case PP_HIT_PGDN: { int ms = p->list.n > PP_ROWS ? p->list.n - PP_ROWS : 0; p->scroll = p->scroll + PP_ROWS > ms ? ms : p->scroll + PP_ROWS; break; }
+    case PP_HIT_PREV: case PP_HIT_NEXT: {   /* move the selection one row; the list follows it */
+        int i = p->sel < 0 ? p->scroll : p->sel + (hit == PP_HIT_NEXT ? 1 : -1);
+        if (i >= 0 && i < p->list.n) { pp_show(p, i); p->msg[0] = 0; }
+        break;
+    }
     }
 }
 
@@ -561,7 +590,7 @@ typedef struct {
     int down, dx, dy, dscroll, moved;          /* the finger, page pixels */
     int open_on_up;                            /* the finger went down on the LOOP card: open when it lifts */
     char playing[1024];
-    pp_t pp; int pdown, pdx, pdy, pmoved;     /* the PRESETS page and a finger on it */
+    pp_t pp; int pdown, pdx, pdy, pmoved, pscroll;     /* the PRESETS page and a finger on it */
 } tap_ctx_t;
 static void br_close(tap_ctx_t *c) { if (c->open) { c->open = 0; touch_grab(c->t, 0); } }
 static void on_touch(int kind, int rx, int ry, void *p) {
@@ -570,8 +599,9 @@ static void on_touch(int kind, int rx, int ry, void *p) {
     int dx = (int)((int64_t)rx * c->dw / (c->t->maxx + 1)), dy = (int)((int64_t)ry * c->dh / (c->t->maxy + 1)), px, py;
     int in = ov_touch_to_page(dx, dy, c->ox, &px, &py);
     if (c->tab == UI_PAGE_PRESETS) {   /* no skin controls on this tab: MPC does nothing with these taps */
-        if (kind == T_DOWN) { c->pdown = in; c->pdx = px; c->pdy = py; c->pmoved = 0; if (in) ov_preset_down(&c->pp, px, py); }
-        else if (kind == T_MOVE && c->pdown) { if (abs(px - c->pdx) > 14 || abs(py - c->pdy) > 14) { c->pmoved = 1; c->pp.kb_hot = -1; } }
+        if (kind == T_DOWN) { c->pdown = in; c->pdx = px; c->pdy = py; c->pmoved = 0; c->pscroll = c->pp.scroll; if (in) ov_preset_down(&c->pp, px, py); }
+        else if (kind == T_MOVE && c->pdown) { if (abs(px - c->pdx) > 14 || abs(py - c->pdy) > 14) { c->pmoved = 1; c->pp.kb_hot = -1; }
+            if (c->pmoved && !c->pp.kb && !c->pp.confirm && mdr_ui_pp_in_list(c->pdx, c->pdy)) c->pp.scroll = mdr_ui_pp_drag(&c->pp, c->pscroll, py - c->pdy); }
         else if (kind == T_UP && c->pdown) { c->pdown = 0; if (!c->pmoved) ov_preset_tap(&c->pp, c->pdx, c->pdy, &H); else c->pp.kb_hot = -1; }
         return;
     }

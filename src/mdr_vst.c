@@ -32,7 +32,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MDR_VERSION "0.9.1"
+#define MDR_VERSION "0.9.2"
 #define MAX_FILES 999
 #define MAX_SECONDS 300
 #define BLK 128
@@ -54,6 +54,8 @@ typedef struct {
      * counted as up, values out of reach). */
     unsigned char chg[MP_N];
     char cur_path[1024];
+    char preset[32];   /* the preset the sound came from, "" none: shown on the PRESETS page, saved with the project */
+    unsigned preset_gen;   /* counts its changes, for MPC's own preset column */
 
     pthread_t th; int th_ok;
     pthread_mutex_t mu; pthread_cond_t cv;
@@ -501,6 +503,7 @@ static void set_param_locked(inst_t *s, const char *key, const char *val) {
         int v1 = !strncmp(val, "MDR 1\n", 6);   /* 0.5 and older: level a 0..1 gain, route amounts -1..1 */
         if (!v1 && strncmp(val, "MDR 2\n", 6)) return;   /* not ours: keep the current sound */
         char path[1024] = "";
+        s->preset[0] = 0; __atomic_add_fetch(&s->preset_gen, 1, __ATOMIC_RELEASE);
         const char *l = val + 6;
         while (*l) {
             const char *e = strchr(l, '\n'); size_t n = e ? (size_t)(e - l) : strlen(l);
@@ -510,6 +513,7 @@ static void set_param_locked(inst_t *s, const char *key, const char *val) {
             if (eq) {
                 *eq = 0;
                 if (!strcmp(line, "src_path")) snprintf(path, sizeof path, "%s", eq + 1);
+                else if (!strcmp(line, "preset")) snprintf(s->preset, sizeof s->preset, "%.24s", eq + 1);
                 else {
                     int i = idx_of(line); char cv[32]; const char *v = eq + 1;
                     if (v1 && !strcmp(line, "level")) { double g = atof(v); snprintf(cv, sizeof cv, "%.0f", g > 0.001 ? 20 * log10(g) : -60.0); v = cv; }
@@ -554,8 +558,8 @@ __attribute__((unused)) static void preset_apply_locked(inst_t *s, const char *t
     set_param_locked(s, "state", text);
     for (int i = 0; i < MP_N; i++) if (!MP[i].is_string && !MP[i].momentary) __atomic_store_n(&s->chg[i], 1, __ATOMIC_RELEASE);
 }
-static int get_param(void *p, const char *key, char *buf, int n);
-__attribute__((unused)) static int preset_get_locked(inst_t *s, char *buf, int n) { return get_param(s, "state", buf, n); }
+static int state_text(inst_t *s, char *buf, int n, int with_name);
+__attribute__((unused)) static int preset_get_locked(inst_t *s, char *buf, int n) { return state_text(s, buf, n, 0); }
 
 /* the wrapper asks once per block (engine lock held) which values the plugin changed itself, and tells MPC */
 int mpc_engine_changed(void *p, char *key, int len) {
@@ -565,15 +569,18 @@ int mpc_engine_changed(void *p, char *key, int len) {
     return 0;
 }
 
+/* what MPC saves with a project; a preset file has the same text without the preset's name (the file name says it) */
+static int state_text(inst_t *s, char *buf, int n, int with_name) {
+    int o = snprintf(buf, n, "MDR 2\n");   /* 2 (0.6.0): level in dB, route amounts in percent */
+    for (int i = 0; i < MP_N && o < n; i++)
+        if (!MP[i].is_string && !MP[i].momentary) o += snprintf(buf + o, n - o, "%s=%.9g\n", MP[i].key, s->val[i]);
+    if (o < n && with_name && *s->preset) o += snprintf(buf + o, n - o, "preset=%s\n", s->preset);
+    if (o < n) o += snprintf(buf + o, n - o, "src_path=%s\n", s->cur_path);
+    return o < n ? o : 0;
+}
 static int get_param(void *p, const char *key, char *buf, int n) {
     inst_t *s = p;
-    if (!strcmp(key, "state")) {
-        int o = snprintf(buf, n, "MDR 2\n");   /* 2 (0.6.0): level in dB, route amounts in percent */
-        for (int i = 0; i < MP_N && o < n; i++)
-            if (!MP[i].is_string && !MP[i].momentary) o += snprintf(buf + o, n - o, "%s=%.9g\n", MP[i].key, s->val[i]);
-        if (o < n) o += snprintf(buf + o, n - o, "src_path=%s\n", s->cur_path);
-        return o < n ? o : 0;
-    }
+    if (!strcmp(key, "state")) return state_text(s, buf, n, 1);
     if (!strcmp(key, "src_name")) {
         return snprintf(buf, n, "%s", *s->cur_path ? base(s->cur_path) : s->nfiles ? "-" : "No loops: add WAVs to MPC Documents/MDR Resynth/Loops");
     }
@@ -800,6 +807,11 @@ void mdr_inst_browse_from(void *p, char *path, int n) {
     else snprintf(path, (size_t)n, "%s/", s->dirs[0]);
     pthread_mutex_unlock(&s->snap);
 }
+unsigned mdr_inst_preset_gen(void *p) { return __atomic_load_n(&((inst_t *)p)->preset_gen, __ATOMIC_ACQUIRE); }
+void mdr_inst_preset_name(void *p, char *out, int n) {
+    inst_t *s = p;
+    pthread_mutex_lock(&s->snap); snprintf(out, (size_t)n, "%s", s->preset); pthread_mutex_unlock(&s->snap);
+}
 void mdr_inst_on_wake(void *p, void (*fn)(void *), void *ctx) {
     inst_t *s = p;
     s->wake_ctx = ctx; __atomic_store_n(&s->wake, fn, __ATOMIC_RELEASE);
@@ -840,16 +852,21 @@ static void hook_load(const char *path) {
     if (g_cur) { pthread_mutex_lock(&g_cur->snap); request_load(g_cur, path); touched(g_cur, idx_of("src")); pthread_mutex_unlock(&g_cur->snap); }
     pthread_mutex_unlock(&g_reg);
 }
+/* the instance the preset calls act on: the one the overlay shows, or on the MPC Sample the one whose page asks (its
+ * page calls all come from one thread, and the overlay's thread does not run there); under g_reg */
+static inst_t *g_page;
+#define PCUR (g_page ? g_page : g_cur)
 static void hook_preset_env(ov_preset_env_t *env) {
     pthread_mutex_lock(&g_reg);
-    if (g_cur) {
-        inst_t *s = g_cur;
+    if (PCUR) {
+        inst_t *s = PCUR;
         pthread_mutex_lock(&s->snap);
         snprintf(env->plug, sizeof env->plug, "%s", s->plug_dir);
         snprintf(env->factory, sizeof env->factory, "%s/Presets", s->plug_dir);
         snprintf(env->user, sizeof env->user, "%s", s->user_presets);
         env->ndirs = s->ndirs; for (int i = 0; i < s->ndirs; i++) snprintf(env->dirs[i], sizeof env->dirs[i], "%s", s->dirs[i]);
         snprintf(env->cur, sizeof env->cur, "%s", s->cur_path);
+        snprintf(env->loaded, sizeof env->loaded, "%.24s", s->preset);
         pthread_mutex_unlock(&s->snap);
     }
     pthread_mutex_unlock(&g_reg);
@@ -857,19 +874,28 @@ static void hook_preset_env(ov_preset_env_t *env) {
 static int hook_preset_get(char *buf, int n) {
     int r = 0;
     pthread_mutex_lock(&g_reg);
-    if (g_cur) { pthread_mutex_lock(&g_cur->snap); r = preset_get_locked(g_cur, buf, n); pthread_mutex_unlock(&g_cur->snap); }
+    if (PCUR) { pthread_mutex_lock(&PCUR->snap); r = preset_get_locked(PCUR, buf, n); pthread_mutex_unlock(&PCUR->snap); }
     pthread_mutex_unlock(&g_reg);
     return r;
 }
 static void hook_preset_apply(const char *text) {
     pthread_mutex_lock(&g_reg);
-    if (g_cur) {
-        pthread_mutex_lock(&g_cur->snap); preset_apply_locked(g_cur, text); pthread_mutex_unlock(&g_cur->snap);
-        logf_(g_cur, "preset loaded");
+    if (PCUR) {
+        pthread_mutex_lock(&PCUR->snap); preset_apply_locked(PCUR, text); pthread_mutex_unlock(&PCUR->snap);
+        logf_(PCUR, "preset loaded");
     }
     pthread_mutex_unlock(&g_reg);
 }
-static const ov_hooks_t HOOKS = { hook_snapshot, hook_select, hook_log, hook_dir, hook_load, hook_preset_env, hook_preset_get, hook_preset_apply };
+static void hook_preset_name(const char *name) {
+    pthread_mutex_lock(&g_reg);
+    if (PCUR) { pthread_mutex_lock(&PCUR->snap); snprintf(PCUR->preset, sizeof PCUR->preset, "%.24s", name); __atomic_add_fetch(&PCUR->preset_gen, 1, __ATOMIC_RELEASE); pthread_mutex_unlock(&PCUR->snap); }
+    pthread_mutex_unlock(&g_reg);
+}
+static const ov_hooks_t HOOKS = { hook_snapshot, hook_select, hook_log, hook_dir, hook_load, hook_preset_env, hook_preset_get, hook_preset_apply, hook_preset_name };
+const ov_hooks_t *mdr_inst_presets(void *p) {
+    pthread_mutex_lock(&g_reg); g_page = p; pthread_mutex_unlock(&g_reg);
+    return &HOOKS;
+}
 
 static void ui_add(inst_t *s) {
     pthread_mutex_lock(&g_reg);
@@ -882,6 +908,7 @@ static void ui_remove(inst_t *s) {
     pthread_mutex_lock(&g_reg);
     for (inst_t **pp = &g_list; *pp; pp = (inst_t **)&(*pp)->next) if (*pp == s) { *pp = s->next; break; }
     if (g_cur == s) g_cur = g_list;
+    if (g_page == s) g_page = NULL;
     inst_t *mine = s; __atomic_compare_exchange_n(&g_want, &mine, NULL, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
     int empty = !g_list;
     pthread_mutex_unlock(&g_reg);
