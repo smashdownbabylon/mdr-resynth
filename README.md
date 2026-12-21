@@ -53,14 +53,14 @@ and its name is in MPC's own preset column at the top (the name only: presets ar
 - An **MPC Sample** with **Melodee** 0.11.0 or later (MDR 0.9.1 tested with 0.18.1), see
   [MPC Sample (Melodee)](#mpc-sample-melodee). 0.9.2 has not run on an MPC Sample yet.
 - An **MPC XL** on MPC OS 3.10.1 or later, with **Preferences > Enhancements > External Plugin Support** on.
-  Developed and tested on the XL with MPC 3.10.1 up to 0.7.1. On MPC 3.11, saving and loading presets
-  was checked with 0.9.1. 0.9.2 (the new PRESETS page, the preset name in MPC) is tested offline only so far.
+  0.9.2 is tested on the XL with MPC 3.11: presets, the preset name in MPC, and saving and reopening projects.
 - Other MPC models are untested. The on-screen pages assume the XL's display, so on other models use `overlay.off`
   (below); the page then stays blank, but sound, Q-Links and the data wheel still work.
 
 ## Install on the MPC XL
 
-1. Copy the folder `helmz.stu - VST - MDR Resynth` into a folder named **`VST2 Plugins`** at the root of any MPC
+1. Copy the folder `helmz.stu - VST - MDR Resynth` (from the XL zip on the
+   [releases page](https://github.com/smashdownbabylon/mdr-resynth/releases), or your own build) into a folder named **`VST2 Plugins`** at the root of any MPC
    drive (internal, SD card or USB).
 2. Restart MPC (it looks for new plugins only at start-up). MDR Resynth appears under **External VST Plugins**.
 3. Put loops in `MPC Documents/MDR Resynth/Loops` on the internal drive, or in the plugin's own `Loops` folder (it ships
@@ -164,9 +164,8 @@ tests/run_sample_screen.sh              # the MPC Sample page in a test host, un
 ## Known limitations
 
 - Repitch only (no time-stretch); 4/4 assumed; 44.1 kHz internally.
-- Not yet checked on the device: Q-Link behaviour in detail, resampling MDR's output, restoring the sound when a
-  project is reopened, and the 0.9.2 changes: LOAD and SAVE on the PRESETS page, the preset name in projects and in
-  MPC's preset column, and the PRESETS section on the MPC Sample.
+- Not yet checked on the device: Q-Link behaviour in detail, resampling MDR's output, and the PRESETS section on the
+  MPC Sample (0.9.2).
 
 ## Licence
 
