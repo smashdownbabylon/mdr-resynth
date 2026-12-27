@@ -1,0 +1,31 @@
+MDR Resynth @VERSION@ for desktop DAWs (VST3 instrument)
+https://github.com/smashdownbabylon/mdr-resynth
+
+Copy the folder "MDR Resynth.vst3" for your system, whole, into your VST3 folder, then rescan plugins in your DAW.
+It is an instrument: put it on an instrument / MIDI track.
+
+macOS     (macOS 11 or later, Apple silicon and Intel)
+          macOS/MDR Resynth.vst3    ->  ~/Library/Audio/Plug-Ins/VST3
+          The plugin is not notarized by Apple, so macOS blocks a downloaded copy. Clear that once, in Terminal:
+          xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"MDR Resynth.vst3"
+
+Windows   (Windows 10 or later, 64-bit Intel/AMD)
+          Windows\MDR Resynth.vst3  ->  C:\Program Files\Common Files\VST3
+          Tested under Wine, not yet on a Windows PC. Reports are welcome.
+
+Linux     (x86_64 and aarch64, glibc 2.31 or later, X11 or XWayland)
+          Linux/MDR Resynth.vst3    ->  ~/.vst3
+
+Using it
+  Press play in the DAW: the built-in loop plays at the DAW's tempo.
+  Loops       click the LOOP card to browse. On macOS and Windows you can also drop a WAV or FLAC file on the window.
+              Your own go in "MDR Resynth/Loops" in your Music folder (made when the window first opens).
+  Settings    drag a card up or down, or use the wheel; shift is finer. A card with a list of options opens a menu.
+              Double-click a number, or ctrl-click (Mac: option-click) any card, for its default.
+  Window      SIZE, top right.
+  Presets     are in "MDR Resynth/Presets" in your Music folder, in the MPC version's format: copy .mdr files either way,
+              with their loops.
+
+Projects move between the three systems. A loop is then found by its file name in your Loops folder.
+
+MIT licence: see LICENSE, and Contents/Resources/licenses in each plugin.

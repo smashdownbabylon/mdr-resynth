@@ -82,8 +82,19 @@ static int idx_of(const char *key) { for (int i = 0; i < MP_N; i++) if (!strcmp(
 static float V(inst_t *s, const char *key) { int i = idx_of(key); return i < 0 ? 0 : s->val[i]; }
 static int VI(inst_t *s, const char *key) { return (int)lroundf(V(s, key)); }
 
+#ifdef MPC_DESKTOP   /* the desktop VST3 (desktop/): the user's own folder, and nothing written inside the signed bundle */
+#include "mdr_desktop.h"
+#include "mdr_preset.h"
+#ifdef __x86_64__
+#include <xmmintrin.h>
+#endif
+#endif
 static void logf_(inst_t *s, const char *fmt, ...) {
+#ifdef MPC_DESKTOP
+    (void)s; char p[600]; mdr_desktop_log(p, sizeof p);
+#else
     char p[600]; snprintf(p, sizeof p, "%s/mdr.log", s->plug_dir);
+#endif
     FILE *f = fopen(p, "a"); if (!f) return;
     time_t t = time(NULL); struct tm tm; gmtime_r(&t, &tm);
     fprintf(f, "%04d-%02d-%02dT%02d:%02d:%02dZ ", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
@@ -172,17 +183,28 @@ static void scan_all(inst_t *s) {
     }
 }
 static void read_conf(inst_t *s) {
+#ifdef MPC_DESKTOP
+    char p[600]; mdr_desktop_folder("mdr_paths.conf", p, sizeof p);
+#else
     char p[600]; snprintf(p, sizeof p, "%s/mdr_paths.conf", s->plug_dir);
+#endif
     FILE *f = fopen(p, "r");
     if (f) {
         char line[600];
         while (fgets(line, sizeof line, f)) {
             line[strcspn(line, "\r\n")] = 0;
+#ifdef _WIN32
+            { char *v = strchr(line, '='), t[600]; if (v) { mdr_win_path(v + 1, t, sizeof t); snprintf(v + 1, sizeof line - (size_t)(v + 1 - line), "%s", t); } }
+#endif
             if (!strncmp(line, "loops=", 6) && line[6] && s->ndirs < 3) snprintf(s->dirs[s->ndirs++], sizeof s->dirs[0], "%s", line + 6);
             else if (!strncmp(line, "presets=", 8) && line[8]) snprintf(s->user_presets, sizeof s->user_presets, "%s", line + 8);
         }
         fclose(f);
     }
+#ifdef MPC_DESKTOP
+    if (!*s->user_presets) mdr_desktop_folder("Presets", s->user_presets, sizeof s->user_presets);
+    if (!s->ndirs) mdr_desktop_folder("Loops", s->dirs[s->ndirs++], sizeof s->dirs[0]);
+#endif
     if (!*s->user_presets) snprintf(s->user_presets, sizeof s->user_presets, "%s", "/nvme/MPC Documents/MDR Resynth/Presets");
     if (!s->ndirs) snprintf(s->dirs[s->ndirs++], sizeof s->dirs[0], "%s", "/nvme/MPC Documents/MDR Resynth/Loops");
     snprintf(s->dirs[s->ndirs++], sizeof s->dirs[0], "%s/Loops", s->plug_dir);
@@ -526,6 +548,10 @@ static void set_param_locked(inst_t *s, const char *key, const char *val) {
         apply_all(s);
         if (*path) {   /* the saved file, wherever the list now puts it */
             char mine[1024]; own_copy_path(s, path, mine, sizeof mine);
+#ifdef MPC_DESKTOP   /* a project from another computer: the loop by its name, in the built-in and the user's folders */
+            struct stat st; char found[1024];
+            if (stat(mine, &st) && pr_resolve_loop(mine, s->plug_dir, s->dirs, s->ndirs, found, sizeof found)) snprintf(mine, sizeof mine, "%s", found);
+#endif
             request_load(s, mine);   /* the worker lists its folder and points the Loop value at it */
         }
         return;
@@ -578,11 +604,16 @@ static int state_text(inst_t *s, char *buf, int n, int with_name) {
     if (o < n) o += snprintf(buf + o, n - o, "src_path=%s\n", s->cur_path);
     return o < n ? o : 0;
 }
+#ifdef MPC_DESKTOP
+#define NO_LOOPS "No loops: add WAVs to Music/MDR Resynth/Loops"
+#else
+#define NO_LOOPS "No loops: add WAVs to MPC Documents/MDR Resynth/Loops"
+#endif
 static int get_param(void *p, const char *key, char *buf, int n) {
     inst_t *s = p;
     if (!strcmp(key, "state")) return state_text(s, buf, n, 1);
     if (!strcmp(key, "src_name")) {
-        return snprintf(buf, n, "%s", *s->cur_path ? base(s->cur_path) : s->nfiles ? "-" : "No loops: add WAVs to MPC Documents/MDR Resynth/Loops");
+        return snprintf(buf, n, "%s", *s->cur_path ? base(s->cur_path) : s->nfiles ? "-" : NO_LOOPS);
     }
     size_t kl = strlen(key);
     if (kl > 8 && !strcmp(key + kl - 8, "_display")) {
@@ -647,6 +678,9 @@ static inline uint64_t ftz_on(void) {
     __asm__ __volatile__("mrs %0, fpcr" : "=r"(fpcr));
     __asm__ __volatile__("msr fpcr, %0" : : "r"(fpcr | (1ull << 24)));
     return fpcr;
+#elif defined(MPC_DESKTOP) && defined(__x86_64__)
+    unsigned csr = _mm_getcsr(); _mm_setcsr(csr | 0x8040);   /* FTZ, DAZ */
+    return csr;
 #else
     return 0;
 #endif
@@ -654,6 +688,8 @@ static inline uint64_t ftz_on(void) {
 static inline void ftz_restore(uint64_t saved) {
 #if defined(__aarch64__)
     __asm__ __volatile__("msr fpcr, %0" : : "r"(saved));
+#elif defined(MPC_DESKTOP) && defined(__x86_64__)
+    _mm_setcsr((unsigned)saved);
 #else
     (void)saved;
 #endif
@@ -807,6 +843,9 @@ void mdr_inst_browse_from(void *p, char *path, int n) {
     else snprintf(path, (size_t)n, "%s/", s->dirs[0]);
     pthread_mutex_unlock(&s->snap);
 }
+#ifdef MPC_DESKTOP
+unsigned long mdr_inst_blocks(void *p) { return ((inst_t *)p)->d_blocks; }   /* host blocks so far: is audio running? */
+#endif
 unsigned mdr_inst_preset_gen(void *p) { return __atomic_load_n(&((inst_t *)p)->preset_gen, __ATOMIC_ACQUIRE); }
 void mdr_inst_preset_name(void *p, char *out, int n) {
     inst_t *s = p;

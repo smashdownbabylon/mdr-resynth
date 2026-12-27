@@ -2,6 +2,9 @@ Build dependencies, fetched into third_party/ (gitignored), at these revisions:
 
 mpc-vst-plugins  https://github.com/open-mpc/mpc-vst-plugins  1b8d8b55a72acdc604dc15f9a1b16cb36955361d  (MIT)
 dr_libs          https://github.com/mackron/dr_libs           dfbebc36e7a17a0f9511798c1bd77d96f0e74413  (public domain / MIT-0)
+libx11           https://gitlab.freedesktop.org/xorg/lib/libx11.git       1b169059efaf9d52f31bf5f25a3f9eece2c2e955  (MIT/X11)
+xorgproto        https://gitlab.freedesktop.org/xorg/proto/xorgproto.git  cf372ed67f95eefd607c5648cbee8bd3f053246c  (MIT/X11)
+  (headers only, for the desktop VST3 on Linux; nothing of them is shipped)
 
 Font: VT323 (https://github.com/google/fonts, ofl/vt323), SIL OFL 1.1, rasterised into src/mdr_font.h by
 tools/gen_font.py (needs third_party/fonts/vt323/VT323-Regular.ttf only when regenerating). Licence: licenses/fonts/vt323/OFL.txt.

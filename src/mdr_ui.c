@@ -416,6 +416,14 @@ static void card_text(const mdr_ui_t *u, int p, card_text_t *t) {
 
 /* ---- cards ---- */
 
+#ifdef MPC_DESKTOP
+/* the text p's card would show at value v (the desktop's option menus) */
+void mdr_ui_value_name(mdr_ui_t *u, int p, float v, char *out, int n) {
+    card_text_t t; float keep = u->val[p];
+    u->val[p] = v; card_text(u, p, &t); u->val[p] = keep;
+    snprintf(out, (size_t)n, "%s", t.value);
+}
+#endif
 static void card_bg(g_canvas_t *c, const ui_card_t *r, int sel) {
     g_rrect(c, r->x, r->y, r->w, r->h, TH->radius, sel ? C_CARD_HI : C_CARD);
     if (TH->border && !sel) g_rrect_stroke(c, r->x, r->y, r->w, r->h, TH->radius, 1, TH->border);
@@ -529,7 +537,11 @@ static void draw_card(g_canvas_t *c, const mdr_ui_t *u, const ui_card_t *r) {
     int compact = r->h < 120;
     int tw = r->w - 28 - (!strcmp(k, "src") ? 110 : 0);   /* the LOOP card has its BROWSE tag top right */
     /* which Q-Link turns it: a small tag in the bottom-right corner; the card's picture keeps clear of it */
+#ifdef MPC_DESKTOP
+    int ql = 0, qw = 0;   /* no Q-Links on a computer */
+#else
     int ql = mdr_ui_qlink(cur_page, p), qw = 0;
+#endif
     if (ql) {
         char b[8]; snprintf(b, sizeof b, "Q%d", ql);
         qw = g_text_w(FSM, b) + 12;
@@ -852,6 +864,10 @@ void mdr_ui_draw_browser(g_canvas_t *c, const br_t *b, const char *playing) {
     char path[1200];
     snprintf(path, sizeof path, "%s", b->dir);
     int pw = UI_W - 28 - L.close_w - 24 - (L.hx + L.up_w + 24);
+#ifdef _WIN32
+    if (path[0] == '/' && path[1] && path[2] == ':') memmove(path, path + 1, strlen(path));   /* "/C:/..." inside MDR (desktop/win_compat.h) */
+    else if (!strcmp(path, "/")) snprintf(path, sizeof path, "THIS PC");
+#endif
     const char *pp = path;   /* too long: keep the end, it is the part that matters */
     while (g_text_w(FLB, pp) > pw && strchr(pp + 1, '/')) pp = strchr(pp + 1, '/');
     char shown[1210]; snprintf(shown, sizeof shown, "%s%s", pp == path ? "" : "...", pp);

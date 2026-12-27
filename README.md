@@ -11,6 +11,8 @@ result.
 It draws its own pages on the MPC's screen (a green phosphor terminal look): on the XL with touch, Q-Links and the data
 wheel, on the MPC Sample as a Melodee plug-in page played with K1-K3 and the encoder (0.9).
 
+It also runs in desktop DAWs, as a [VST3 for macOS, Windows and Linux](#desktop-vst3-macos-windows-linux).
+
 ## Features
 
 - **Source:** WAV or FLAC loops, any sample rate (resampled to 44.1 kHz on load). Loop length from the BPM in the file
@@ -109,6 +111,37 @@ Melodee runs plug-ins from a copy in memory (the card is mounted without exec ri
 `/run/melodee-plugins/stage/` and not in the plugin folder on the card. The package ships `overlay.off`, so MDR never
 tries the XL's display.
 
+## Desktop VST3 (macOS, Windows, Linux)
+
+The same instrument for a DAW, with the same pages in its window. The download has all three systems in one zip, with
+install steps in its `README.txt`: macOS 11 or later (Apple silicon and Intel), Windows 10 or later (x86_64), Linux
+(x86_64 and aarch64, glibc 2.31 or later, X11 or XWayland).
+
+- **Mouse:** drag a card up or down, or use the wheel; shift is finer. A card with a list of options opens a menu, one with
+  two options flips. Double-click a number, or ctrl-click any card (option-click on a Mac), for its default. SIZE sets the
+  window's size.
+- **Loops:** click the LOOP card to browse, or drop a WAV or FLAC file on the window (macOS and Windows). Yours go in
+  `MDR Resynth/Loops` in your Music folder; other folders as `loops=` lines in `MDR Resynth/mdr_paths.conf` there.
+- **Presets** are in `MDR Resynth/Presets` in your Music folder, in the MPC's format: copy `.mdr` files either way, with
+  their loops. Double-click one to load it; names can be typed on the computer's keyboard.
+- **Projects** move between the three systems; a loop is then found by its file name in your Loops folder.
+- Every setting can be automated. The engine runs at 44.1 kHz and is converted to the DAW's rate.
+
+Tested with Steinberg's VST3 validator on all three, and in Reaper on Linux and on Windows under Wine; not yet on a Windows
+PC. The Mac build is not notarized: see the download's `README.txt`.
+
+To build it, on a Mac, after the steps under Build:
+
+```sh
+git clone https://gitlab.freedesktop.org/xorg/lib/libx11.git third_party/libx11           # headers only, for Linux
+git -C third_party/libx11 checkout 1b169059efaf9d52f31bf5f25a3f9eece2c2e955
+git clone https://gitlab.freedesktop.org/xorg/proto/xorgproto.git third_party/xorgproto
+git -C third_party/xorgproto checkout cf372ed67f95eefd607c5648cbee8bd3f053246c
+desktop/build_desktop.sh package        # -> build/vst3/MDR-Resynth-0.9.2-Desktop-VST3.zip
+tests/run_desktop.sh                    # the Mac's tests
+MDR_TEST_HOST=<x86_64 Linux machine with Wine and KWin> tests/run_desktop_remote.sh    # Linux, and Windows under Wine
+```
+
 ## Build
 
 Needs a Unix shell, a C compiler for the host tools, Python 3 and Zig (installed by pip below) for the AArch64 build.
@@ -152,6 +185,9 @@ tests/run_sample_screen.sh              # the MPC Sample page in a test host, un
   `mdr_ui.c` (drawing) and `mdr_overlay.c` (taps). `tools/make_factory_presets.py` writes the factory presets.
 - Generators: `tools/gen_params.py` (parameters; append-only, checked against `params.lock`), `tools/gen_layout.c`
   (the skin layout from the screen's cards), `tools/gen_font.py` (`src/mdr_font.h`).
+- `desktop/`: the desktop VST3: `mdr_page.c` (the window's logic, no window system), `mdr_view_mac.m`, `mdr_view_win.c` and
+  `mdr_view_x11.c` (each system's window), `vst3_editor.c`, `win_compat.c` (file calls on Windows), and `patch_wrap.py`
+  with `mdr_wrap.h` (its changes to the framework's VST3 wrapper).
 - `docs/DESIGN.md`: design decisions.
 
 ## Notes
